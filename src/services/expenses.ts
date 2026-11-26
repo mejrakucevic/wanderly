@@ -1,7 +1,7 @@
 import { apiRequest } from '@/lib/api';
 import type { Expense } from '@/types/models';
 
-export const EXPENSE_CATEGORIES = ['food', 'transport', 'stay', 'activities', 'shopping', 'other'] as const;
+export const EXPENSE_CATEGORIES = ['food', 'transport', 'accommodation', 'activities', 'other'] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
 export type ExpenseInput = { title: string; amount: number; category: ExpenseCategory; expense_date: string };
