@@ -64,7 +64,7 @@ export default function ActivityFormScreen() {
   }
 
   async function save() {
-    if (!trip || saving) return;
+    if (!trip || saving || trip.role === 'viewer') return;
     const next: typeof errors = {};
     if (!title.trim()) next.title = 'Give it a name.';
     const amount = cost.trim() === '' ? null : Number(cost.replace(',', '.'));
@@ -119,7 +119,7 @@ export default function ActivityFormScreen() {
       saveLabel={isEdit ? 'Save' : 'Add'}
       onSave={save}
       saving={saving}
-      error={trip ? saveError : 'This trip no longer exists.'}>
+      error={!trip ? 'This trip no longer exists.' : trip.role === 'viewer' ? 'You can view this trip but not change it.' : saveError}>
       {trip ? <ThemedText themeColor="textSecondary">For {trip.title}</ThemedText> : null}
       <View style={styles.group}>
         <ThemedText type="smallBold">Type</ThemedText>

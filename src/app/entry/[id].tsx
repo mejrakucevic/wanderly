@@ -11,6 +11,7 @@ import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTravelData } from '@/data/travel-store';
 import { useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/providers/auth-provider';
 import { formatDate } from '@/utils/format';
 
 export default function EntryDetailScreen() {
@@ -19,6 +20,7 @@ export default function EntryDetailScreen() {
   const { entries, trips, isLoading, error, reload } = useTravelData();
   const entry = entries.find((e) => e.id === id);
   const trip = trips.find((t) => t.id === entry?.trip_id);
+  const isMine = entry?.user_id === useAuth().session?.user.id;
 
   if (!entry && (isLoading || error)) {
     return (
@@ -40,14 +42,16 @@ export default function EntryDetailScreen() {
       showBack
       eyebrow={formatDate(entry.entry_date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
       title={entry.title}
-      action={<IconButton icon="edit" label="Edit entry" onPress={() => router.push({ pathname: '/entry-form', params: { id: entry.id } })} />}>
+      action={isMine ? <IconButton icon="edit" label="Edit entry" onPress={() => router.push({ pathname: '/entry-form', params: { id: entry.id } })} /> : undefined}>
+      {!isMine ? <ThemedText type="small" themeColor="primary">Shared with the trip by another traveller</ThemedText> : null}
+      {isMine && entry.visibility === 'trip' ? <ThemedText type="small" themeColor="textSecondary">Everyone in the trip can read this entry.</ThemedText> : null}
       <View style={[styles.photo, { backgroundColor: theme.accent }]}>
         <AppIcon name="photo" color={theme.primary} size={32} />
         <ThemedText type="small" themeColor="textSecondary">Photos will appear here</ThemedText>
       </View>
       {entry.content
         ? <ThemedText selectable style={styles.body}>{entry.content}</ThemedText>
-        : <ThemedText themeColor="textSecondary">No story written yet. Tap edit to add one.</ThemedText>}
+        : <ThemedText themeColor="textSecondary">{isMine ? 'No story written yet. Tap edit to add one.' : 'No story written yet.'}</ThemedText>}
       {trip ? (
         <View style={styles.trip}>
           <ThemedText type="smallBold" themeColor="textSecondary">From the trip</ThemedText>

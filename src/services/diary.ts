@@ -1,7 +1,7 @@
 import { apiRequest } from '@/lib/api';
 import type { Insert, Update, DiaryEntry } from '@/types/models';
 
-export type CreateDiaryEntry = Pick<Insert<'diary_entries'>, 'title' | 'content' | 'entry_date' | 'trip_id' | 'location_id'>;
+export type CreateDiaryEntry = Pick<Insert<'diary_entries'>, 'title' | 'content' | 'entry_date' | 'trip_id' | 'location_id' | 'visibility'>;
 export type UpdateDiaryEntry = Pick<Update<'diary_entries'>, keyof CreateDiaryEntry>;
 
 export function listDiaryEntries(tripId?: string, limit = 20, offset = 0) {

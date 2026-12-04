@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trips/trip-card';
 import { ActionButton } from '@/components/ui/action-button';
 import { AppIcon } from '@/components/ui/app-icon';
@@ -64,6 +65,10 @@ export default function TripsScreen() {
         />
       </View>
       <ChipGroup label="Filter trips" options={FILTERS} value={filter} onChange={setFilter} />
+      <Pressable accessibilityRole="button" onPress={() => router.push('/join-trip')} style={({ pressed }) => [styles.join, pressed && { opacity: 0.7 }]}>
+        <AppIcon name="link" color={theme.primary} size={16} />
+        <ThemedText type="small" themeColor="primary">Got an invite link? Join a trip</ThemedText>
+      </Pressable>
 
       {sections.map((section) => (
         <View key={section.key} style={styles.section}>
@@ -94,4 +99,5 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.three, minHeight: 48 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: Spacing.two },
   section: { gap: Spacing.three },
+  join: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, alignSelf: 'flex-start', minHeight: 32, marginTop: -Spacing.two },
 });

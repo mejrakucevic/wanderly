@@ -23,7 +23,15 @@ export function TripCard({ trip, compact = false }: { trip: Trip; compact?: bool
       {compact ? null : <TripCover id={trip.id} destination={trip.destination} label={phase === 'ongoing' ? 'Happening now' : undefined} />}
       <View style={styles.row}>
         <View style={styles.text}>
-          <ThemedText style={styles.title} numberOfLines={1}>{trip.title}</ThemedText>
+          <View style={styles.titleRow}>
+            <ThemedText style={[styles.title, styles.flexShrink]} numberOfLines={1}>{trip.title}</ThemedText>
+            {trip.role !== 'owner' ? (
+              <View accessibilityLabel="Shared with you" style={[styles.shared, { backgroundColor: theme.accent }]}>
+                <AppIcon name="people" color={theme.primary} size={12} />
+                <ThemedText type="small" themeColor="primary">Shared</ThemedText>
+              </View>
+            ) : null}
+          </View>
           <View style={styles.meta}>
             <AppIcon name="calendar" color={theme.textSecondary} size={14} />
             <ThemedText type="small" themeColor="textSecondary">{dates}</ThemedText>
@@ -40,5 +48,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.one },
   text: { flex: 1, gap: Spacing.half },
   title: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  flexShrink: { flexShrink: 1 },
+  shared: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, borderRadius: 999, paddingHorizontal: Spacing.two, paddingVertical: Spacing.half },
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
 });

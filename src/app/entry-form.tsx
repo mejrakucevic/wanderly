@@ -12,8 +12,14 @@ import { TextField } from '@/components/ui/text-field';
 import { Radius, Spacing } from '@/constants/theme';
 import { entryActions, errorMessage, useTravelData } from '@/data/travel-store';
 import { useTheme } from '@/hooks/use-theme';
+import type { DiaryVisibility } from '@/types/models';
 import { parseISODate, todayISO } from '@/utils/format';
 import { goBack } from '@/utils/navigation';
+
+const VISIBILITY_OPTIONS = [
+  { value: 'private', label: 'Only me' },
+  { value: 'trip', label: 'Trip members' },
+] as const;
 
 export default function EntryFormScreen() {
   const theme = useTheme();
@@ -27,6 +33,8 @@ export default function EntryFormScreen() {
   const [title, setTitle] = useState(existing?.title ?? '');
   const [content, setContent] = useState(existing?.content ?? '');
   const [date, setDate] = useState(existing?.entry_date ?? todayISO());
+  const [visibility, setVisibility] = useState<DiaryVisibility>(existing?.visibility === 'trip' ? 'trip' : 'private');
+  const chosenTrip = trips.find((t) => t.id === selectedTrip);
   const [errors, setErrors] = useState<{ title?: string; date?: string; trip?: string }>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -39,7 +47,7 @@ export default function EntryFormScreen() {
     if (!parseISODate(date)) next.date = 'Choose a date.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
-    const input = { trip_id: selectedTrip, title: title.trim(), content: content.trim(), entry_date: date };
+    const input = { trip_id: selectedTrip, title: title.trim(), content: content.trim(), entry_date: date, visibility };
     setSaving(true);
     setSaveError(null);
     try {
@@ -88,6 +96,15 @@ export default function EntryFormScreen() {
       <TextField label="Title" value={title} onChangeText={setTitle} placeholder="The best sunset so far" error={errors.title} maxLength={150} />
       <DateField label="Date" value={date} onChange={setDate} error={errors.date} />
       <TextField label="Your story" value={content} onChangeText={setContent} placeholder="What happened today? What do you want to remember?" multiline maxLength={50000} />
+      <View style={styles.group}>
+        <ThemedText type="smallBold">Who can read it</ThemedText>
+        <ChipGroup label="Who can read it" options={VISIBILITY_OPTIONS} value={visibility} onChange={setVisibility} />
+        <ThemedText type="small" themeColor="textSecondary">
+          {visibility === 'trip'
+            ? (chosenTrip && chosenTrip.role === 'owner' ? 'Everyone you invite to this trip can read it.' : 'Everyone in this trip can read it.')
+            : 'Only you can read this entry.'}
+        </ThemedText>
+      </View>
       <View style={[styles.photos, { borderColor: theme.border }]}>
         <AppIcon name="photo" color={theme.textSecondary} size={28} />
         <ThemedText type="small" themeColor="textSecondary">Adding photos is coming soon.</ThemedText>

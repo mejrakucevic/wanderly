@@ -1,14 +1,23 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
+import { takePendingInvite } from '@/utils/invites';
 
 function RootNavigator() {
   const { session, isLoading } = useAuth();
   const theme = useTheme();
+
+  // An invite link opened while signed out continues right after signing in.
+  useEffect(() => {
+    if (!session) return;
+    const token = takePendingInvite();
+    if (token) router.push({ pathname: '/invite/[token]', params: { token } });
+  }, [session]);
 
   if (isLoading) {
     return (
@@ -32,7 +41,10 @@ function RootNavigator() {
         <Stack.Screen name="expense-form" options={{ presentation: 'modal' }} />
         <Stack.Screen name="country-picker" options={{ presentation: 'modal' }} />
         <Stack.Screen name="activity-form" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="join-trip" options={{ presentation: 'modal' }} />
       </Stack.Protected>
+      {/* Invite links open signed in or out; the screen asks to log in first when needed. */}
+      <Stack.Screen name="invite/[token]" />
       <Stack.Protected guard={!session}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
