@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "wanderly",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/expo.icon"
     },
@@ -34,10 +34,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFFBF5",
-          "dark": {
-            "backgroundColor": "#1D1326"
-          }
+          "backgroundColor": "#1B1B1F"
         }
       ],
       "@react-native-community/datetimepicker"

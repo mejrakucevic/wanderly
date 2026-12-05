@@ -1,6 +1,6 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
+ * Wanderly's colors. The app always uses its dark look: a near-black background, orange for
+ * countries you have been to and blue for actions and the selected tab.
  */
 
 import '@/global.css';
@@ -8,35 +8,30 @@ import '@/global.css';
 import { Platform } from 'react-native';
 
 export const Colors = {
-  light: {
-    text: '#2D193D',
-    background: '#FFFBF5',
-    backgroundElement: '#FFFFFF',
-    backgroundSelected: '#EDE5FF',
-    textSecondary: '#706479',
-    primary: '#7C3AED',
-    onPrimary: '#FFFFFF',
-    border: '#E9E0EE',
-    accent: '#F1E9FF',
-    danger: '#B42336',
-    pinWishlist: '#E8956B',
-  },
   dark: {
-    text: '#FFF7FF',
-    background: '#1D1326',
-    backgroundElement: '#2B1D36',
-    backgroundSelected: '#423055',
-    textSecondary: '#C4B4D0',
-    primary: '#C4A0FF',
-    onPrimary: '#27113E',
-    border: '#493552',
-    accent: '#352146',
-    danger: '#FFB4BE',
-    pinWishlist: '#F4B38E',
+    text: '#F4F4F6',
+    background: '#1B1B1F',
+    backgroundElement: '#2A2A30',
+    backgroundSelected: '#3A3A42',
+    textSecondary: '#A0A0AB',
+    primary: '#3D8BFD',
+    onPrimary: '#FFFFFF',
+    border: '#3A3A42',
+    accent: '#26334A',
+    danger: '#FF7A85',
+    /** Countries you have been to. */
+    visited: '#F2994A',
+    onVisited: '#1B1B1F',
+    /** Countries on your wishlist. */
+    pinWishlist: '#A78BFA',
+    /** Land on the flat passport map. */
+    land: '#D3D3D8',
+    /** Header bars and the floating tab bar. */
+    bar: '#141417',
   },
 } as const;
 
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+export type ThemeColor = keyof typeof Colors.dark;
 
 export const Fonts = Platform.select({
   ios: {
@@ -74,6 +69,8 @@ export const Spacing = {
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+/** Room to leave below scrolling content so the floating tab bar does not cover it. */
+export const FloatingTabBarSpace = 110;
 export const MaxContentWidth = 800;
 
 export const Radius = { small: 12, card: 24, pill: 999 } as const;

@@ -1,9 +1,8 @@
-import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, router, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
 import { takePendingInvite } from '@/utils/invites';
@@ -35,6 +34,7 @@ function RootNavigator() {
         <Stack.Screen name="trip/[id]" />
         <Stack.Screen name="entry/[id]" />
         <Stack.Screen name="countries" />
+        <Stack.Screen name="profile" />
         {/* Create/edit forms open as modals (swipe down to dismiss on iOS). */}
         <Stack.Screen name="trip-form" options={{ presentation: 'modal' }} />
         <Stack.Screen name="entry-form" options={{ presentation: 'modal' }} />
@@ -42,6 +42,7 @@ function RootNavigator() {
         <Stack.Screen name="country-picker" options={{ presentation: 'modal' }} />
         <Stack.Screen name="activity-form" options={{ presentation: 'modal' }} />
         <Stack.Screen name="join-trip" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="search" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       {/* Invite links open signed in or out; the screen asks to log in first when needed. */}
       <Stack.Screen name="invite/[token]" />
@@ -53,9 +54,9 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
-  const isDark = useColorScheme() === 'dark';
+  // Wanderly always uses its dark look.
   const colors = useTheme();
-  const baseTheme = isDark ? DarkTheme : DefaultTheme;
+  const baseTheme = DarkTheme;
 
   return (
     <AuthProvider>
@@ -67,7 +68,7 @@ export default function RootLayout() {
         text: colors.text,
         border: colors.border,
       } }}>
-        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <StatusBar style="light" />
         <RootNavigator />
       </ThemeProvider>
     </AuthProvider>

@@ -32,7 +32,7 @@ export default function ProfileScreen() {
     }
   }
   return (
-    <Screen eyebrow="Your travel story" title="Hello, explorer." description="See how far your curiosity takes you.">
+    <Screen showBack eyebrow="Your travel story" title="Profile" description="See how far your curiosity takes you.">
       <View style={[styles.account, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
         <ThemedText type="smallBold" themeColor="primary">Your account</ThemedText>
         <ThemedText selectable>{session?.user.email}</ThemedText>

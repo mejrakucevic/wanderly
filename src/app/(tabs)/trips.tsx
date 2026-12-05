@@ -4,13 +4,13 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trips/trip-card';
+import { TabScreen } from '@/components/navigation/tab-screen';
+import { TopBarButton } from '@/components/navigation/top-bar';
 import { ActionButton } from '@/components/ui/action-button';
 import { AppIcon } from '@/components/ui/app-icon';
 import { ChipGroup } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
-import { IconButton } from '@/components/ui/icon-button';
 import { DataStatus } from '@/components/ui/data-status';
-import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTravelData } from '@/data/travel-store';
@@ -44,10 +44,9 @@ export default function TripsScreen() {
   const newTrip = () => router.push('/trip-form');
 
   return (
-    <Screen
-      eyebrow="Your next chapter"
-      title="My Trips"
-      action={<IconButton icon="add" label="Plan a new trip" variant="primary" onPress={newTrip} />}
+    <TabScreen
+      title="Trips"
+      action={<TopBarButton icon="add" label="Plan a new trip" onPress={newTrip} />}
       onRefresh={reload}
       refreshing={status === 'loading' && !isLoading}>
       <DataStatus isLoading={isLoading} error={error} onRetry={reload} />
@@ -91,7 +90,7 @@ export default function TripsScreen() {
           </>
         )
       ) : null}
-    </Screen>
+    </TabScreen>
   );
 }
 

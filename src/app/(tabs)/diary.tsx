@@ -3,12 +3,12 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { EntryCard } from '@/components/diary/entry-card';
+import { TabScreen } from '@/components/navigation/tab-screen';
+import { TopBarButton } from '@/components/navigation/top-bar';
 import { ActionButton } from '@/components/ui/action-button';
 import { ChipGroup } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
-import { IconButton } from '@/components/ui/icon-button';
 import { DataStatus } from '@/components/ui/data-status';
-import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Spacing } from '@/constants/theme';
 import { useTravelData } from '@/data/travel-store';
@@ -37,10 +37,9 @@ export default function DiaryScreen() {
   const write = () => router.push('/entry-form');
 
   return (
-    <Screen
-      eyebrow="Travel diary"
-      title="Memories"
-      action={<IconButton icon="add" label="Write a new entry" variant="primary" onPress={write} />}
+    <TabScreen
+      title="Diary"
+      action={<TopBarButton icon="add" label="Write a new entry" onPress={write} />}
       onRefresh={reload}
       refreshing={status === 'loading' && !isLoading}>
       <DataStatus isLoading={isLoading} error={error} onRetry={reload} />
@@ -61,7 +60,7 @@ export default function DiaryScreen() {
             : <ActionButton label="Plan a trip first" onPress={() => router.push('/trip-form')} />}
         </>
       ) : null}
-    </Screen>
+    </TabScreen>
   );
 }
 

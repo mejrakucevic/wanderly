@@ -15,12 +15,13 @@ import { goBack } from '@/utils/navigation';
 type Errors = Partial<Record<'title' | 'destination' | 'start_date' | 'end_date' | 'budget' | 'currency', string>>;
 
 export default function TripFormScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  // `destination` pre-fills a new trip, e.g. "Plan a trip to Italy" from the map.
+  const { id, destination: suggested } = useLocalSearchParams<{ id?: string; destination?: string }>();
   const existing = useTravelData().trips.find((t) => t.id === id);
   const isEdit = Boolean(existing);
 
   const [title, setTitle] = useState(existing?.title ?? '');
-  const [destination, setDestination] = useState(existing?.destination ?? '');
+  const [destination, setDestination] = useState(existing?.destination ?? suggested ?? '');
   const [startDate, setStartDate] = useState(existing?.start_date ?? addDays(todayISO(), 14));
   const [endDate, setEndDate] = useState(existing?.end_date ?? addDays(todayISO(), 21));
   const [budget, setBudget] = useState(existing ? String(existing.budget) : '');
