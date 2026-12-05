@@ -12,6 +12,7 @@ export type Database = {
           title: string;
           content: string;
           entry_date: string;
+          visibility: string;
           created_at: string;
           updated_at: string;
         };
@@ -23,6 +24,7 @@ export type Database = {
           title: string;
           content?: string;
           entry_date?: string;
+          visibility?: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -34,6 +36,7 @@ export type Database = {
           title?: string;
           content?: string;
           entry_date?: string;
+          visibility?: string;
           created_at?: string;
           updated_at?: string;
         };

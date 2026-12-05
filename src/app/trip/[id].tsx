@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { EntryCard } from '@/components/diary/entry-card';
+import { PeopleTab } from '@/components/trips/people-tab';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trips/trip-cover';
 import { ActionButton } from '@/components/ui/action-button';
@@ -17,22 +18,28 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PLAN_CATEGORIES, planItemIcon, type PlanCategory } from '@/constants/plan';
 import { Spacing } from '@/constants/theme';
 import { useTravelData } from '@/data/travel-store';
+import { memberName, useTripMembers } from '@/hooks/use-trip-members';
 import { useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/providers/auth-provider';
 import type { Expense, Trip, TripActivity } from '@/types/models';
 import { daysBetween, formatDate, formatDateRange, formatMoney, tripCountdown } from '@/utils/format';
 
-type Tab = 'plan' | 'expenses' | 'diary';
+type Tab = 'plan' | 'expenses' | 'diary' | 'people';
 const TABS = [
   { value: 'plan', label: 'Plan' },
   { value: 'expenses', label: 'Spent' },
   { value: 'diary', label: 'Diary' },
+  { value: 'people', label: 'People' },
 ] as const;
+const ROLE_LABEL = { owner: 'Owner', editor: 'Can edit', viewer: 'Can view' } as const;
 
 export default function TripDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const travel = useTravelData();
   const [tab, setTab] = useState<Tab>('plan');
   const trip = travel.trips.find((t) => t.id === id);
+  const myId = useAuth().session?.user.id ?? '';
+  const people = useTripMembers(trip?.id);
 
   if (!trip && (travel.isLoading || travel.error)) {
     return (
@@ -54,13 +61,18 @@ export default function TripDetailScreen() {
   const activities = travel.activities.filter((a) => a.trip_id === trip.id);
   const planned = activities.reduce((sum, a) => sum + (a.cost ?? 0), 0);
   const days = daysBetween(trip.start_date, trip.end_date) + 1;
+  // Viewers read the trip; the owner and editors change the plan and spending.
+  const canEdit = trip.role !== 'viewer';
+  const author = (userId: string) => (userId === myId ? undefined : `Shared by ${memberName(people.members.find((m) => m.user_id === userId))}`);
 
   return (
     <Screen
       showBack
       eyebrow={trip.destination}
       title={trip.title}
-      action={<IconButton icon="edit" label="Edit trip" onPress={() => router.push({ pathname: '/trip-form', params: { id: trip.id } })} />}>
+      action={trip.role === 'owner'
+        ? <IconButton icon="edit" label="Edit trip" onPress={() => router.push({ pathname: '/trip-form', params: { id: trip.id } })} />
+        : <RoleBadge label={ROLE_LABEL[trip.role]} />}>
       <TripCover id={trip.id} destination={trip.destination} height={170} label={tripCountdown(trip)} />
 
       <View style={styles.facts}>
@@ -72,16 +84,26 @@ export default function TripDetailScreen() {
       <BudgetCard trip={trip} planned={planned} spent={spent} />
 
       <SegmentedControl segments={TABS} value={tab} onChange={setTab} />
-      {tab === 'plan' ? <PlanTab activities={activities} trip={trip} /> : null}
-      {tab === 'expenses' ? <ExpensesTab expenses={expenses} trip={trip} /> : null}
+      {tab === 'plan' ? <PlanTab activities={activities} trip={trip} canEdit={canEdit} /> : null}
+      {tab === 'expenses' ? <ExpensesTab expenses={expenses} trip={trip} canEdit={canEdit} /> : null}
       {tab === 'diary' ? (
         <View style={styles.list}>
           <ActionButton label="Write a diary entry" onPress={() => router.push({ pathname: '/entry-form', params: { tripId: trip.id } })} />
           {travel.entries.filter((e) => e.trip_id === trip.id).sort((a, b) => b.entry_date.localeCompare(a.entry_date))
-            .map((entry) => <EntryCard key={entry.id} entry={entry} />)}
+            .map((entry) => <EntryCard key={entry.id} entry={entry} tripTitle={author(entry.user_id)} />)}
         </View>
       ) : null}
+      {tab === 'people' ? <PeopleTab trip={trip} myId={myId} {...people} /> : null}
     </Screen>
+  );
+}
+
+function RoleBadge({ label }: { label: string }) {
+  const theme = useTheme();
+  return (
+    <View accessibilityLabel={`Your role: ${label}`} style={[styles.role, { backgroundColor: theme.accent }]}>
+      <ThemedText type="smallBold" themeColor="primary">{label}</ThemedText>
+    </View>
   );
 }
 
@@ -115,7 +137,7 @@ function BudgetCard({ trip, planned, spent }: { trip: Trip; planned: number; spe
   );
 }
 
-function PlanTab({ trip, activities }: { trip: Trip; activities: TripActivity[] }) {
+function PlanTab({ trip, activities, canEdit }: { trip: Trip; activities: TripActivity[]; canEdit: boolean }) {
   const theme = useTheme();
   const planned = activities.reduce((sum, a) => sum + (a.cost ?? 0), 0);
   const sorted = [...activities].sort((a, b) =>
@@ -129,7 +151,7 @@ function PlanTab({ trip, activities }: { trip: Trip; activities: TripActivity[] 
         </ThemedText>
       ) : null}
       {PLAN_CATEGORIES.map((category) => (
-        <PlanSection key={category.id} trip={trip} category={category} items={sorted.filter((a) => a.category === category.id)} />
+        <PlanSection key={category.id} trip={trip} category={category} canEdit={canEdit} items={sorted.filter((a) => a.category === category.id)} />
       ))}
       <Card style={styles.soon}>
         <AppIcon name="sparkles" color={theme.primary} />
@@ -151,7 +173,7 @@ function itemWhen(item: TripActivity) {
   return item.start_time ? `${day(item.activity_date)} · ${item.start_time.slice(0, 5)}` : day(item.activity_date);
 }
 
-function PlanSection({ trip, category, items }: { trip: Trip; category: PlanCategory; items: TripActivity[] }) {
+function PlanSection({ trip, category, items, canEdit }: { trip: Trip; category: PlanCategory; items: TripActivity[]; canEdit: boolean }) {
   const theme = useTheme();
   const total = items.reduce((sum, a) => sum + (a.cost ?? 0), 0);
   const add = () => router.push({ pathname: '/activity-form', params: { tripId: trip.id, category: category.id } });
@@ -166,7 +188,7 @@ function PlanSection({ trip, category, items }: { trip: Trip; category: PlanCate
           <ThemedText accessibilityRole="header" style={styles.sectionTitle}>{category.title}</ThemedText>
           {total > 0 ? <ThemedText type="small" themeColor="textSecondary">{formatMoney(total, trip.currency)}</ThemedText> : null}
         </View>
-        <IconButton icon="add" label={`Add ${category.noun}`} size={36} onPress={add} />
+        {canEdit ? <IconButton icon="add" label={`Add ${category.noun}`} size={36} onPress={add} /> : null}
       </View>
       {items.length > 0 ? (
         <Card>
@@ -174,7 +196,8 @@ function PlanSection({ trip, category, items }: { trip: Trip; category: PlanCate
             <Pressable
               key={item.id}
               accessibilityRole="button"
-              accessibilityHint="Opens this item to edit or delete it"
+              accessibilityHint={canEdit ? 'Opens this item to edit or delete it' : undefined}
+              disabled={!canEdit}
               onPress={() => router.push({ pathname: '/activity-form', params: { id: item.id } })}
               style={({ pressed }) => [styles.activity, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }, pressed && { opacity: 0.7 }]}>
               <View style={[styles.itemIcon, { backgroundColor: theme.accent }]}>
@@ -189,16 +212,18 @@ function PlanSection({ trip, category, items }: { trip: Trip; category: PlanCate
             </Pressable>
           ))}
         </Card>
-      ) : (
+      ) : canEdit ? (
         <Pressable accessibilityRole="button" onPress={add} style={[styles.emptySection, { borderColor: theme.border }]}>
           <ThemedText type="small" themeColor="textSecondary">No {category.title.toLowerCase()} yet · tap to add</ThemedText>
         </Pressable>
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary">No {category.title.toLowerCase()} yet.</ThemedText>
       )}
     </View>
   );
 }
 
-function ExpensesTab({ trip, expenses }: { trip: Trip; expenses: Expense[] }) {
+function ExpensesTab({ trip, expenses, canEdit }: { trip: Trip; expenses: Expense[]; canEdit: boolean }) {
   const theme = useTheme();
   const totals = new Map<string, number>();
   expenses.forEach((e) => totals.set(e.category, (totals.get(e.category) ?? 0) + e.amount));
@@ -209,7 +234,7 @@ function ExpensesTab({ trip, expenses }: { trip: Trip; expenses: Expense[] }) {
       <ThemedText type="small" themeColor="textSecondary">
         Log what you spend on the go: coffee, taxis, souvenirs. Prices in your plan already count as planned, so you don’t need to add them here.
       </ThemedText>
-      <ActionButton label="Log spending" onPress={() => router.push({ pathname: '/expense-form', params: { tripId: trip.id } })} />
+      {canEdit ? <ActionButton label="Log spending" onPress={() => router.push({ pathname: '/expense-form', params: { tripId: trip.id } })} /> : null}
       {totals.size > 0 ? (
         <View style={styles.categories}>
           {[...totals].sort((a, b) => b[1] - a[1]).map(([category, total]) => (
@@ -227,7 +252,8 @@ function ExpensesTab({ trip, expenses }: { trip: Trip; expenses: Expense[] }) {
               key={expense.id}
               accessibilityRole="button"
               accessibilityLabel={`${expense.title}, ${formatMoney(expense.amount, trip.currency)}`}
-              accessibilityHint="Opens this spending to edit or delete it"
+              accessibilityHint={canEdit ? 'Opens this spending to edit or delete it' : undefined}
+              disabled={!canEdit}
               onPress={() => router.push({ pathname: '/expense-form', params: { id: expense.id } })}
               style={[styles.expense, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
               <View style={styles.flex}>
@@ -249,6 +275,7 @@ function ExpensesTab({ trip, expenses }: { trip: Trip; expenses: Expense[] }) {
 
 const styles = StyleSheet.create({
   facts: { flexDirection: 'row', gap: Spacing.three },
+  role: { borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
   fact: { flex: 1, borderRadius: 20, padding: Spacing.three, gap: Spacing.one },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   list: { gap: Spacing.three },

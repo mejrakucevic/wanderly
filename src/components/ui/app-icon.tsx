@@ -55,6 +55,13 @@ const icons = {
   insurance: { ios: 'cross.case', android: 'health_and_safety', web: 'health_and_safety' },
   sim: { ios: 'simcard', android: 'sim_card', web: 'sim_card' },
   shopping: { ios: 'bag', android: 'shopping_bag', web: 'shopping_bag' },
+  // Sharing trips.
+  people: { ios: 'person.2', android: 'group', web: 'group' },
+  share: { ios: 'square.and.arrow.up', android: 'share', web: 'share' },
+  link: { ios: 'link', android: 'link', web: 'link' },
+  leave: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
+  'person-remove': { ios: 'person.badge.minus', android: 'person_remove', web: 'person_remove' },
+  lock: { ios: 'lock', android: 'lock', web: 'lock' },
 } satisfies Record<string, ComponentProps<typeof SymbolView>['name']>;
 
 export type AppIconName = keyof typeof icons;

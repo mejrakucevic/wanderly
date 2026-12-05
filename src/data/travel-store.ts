@@ -12,6 +12,7 @@ import * as activitiesApi from '@/services/activities';
 import * as countriesApi from '@/services/countries';
 import * as diaryApi from '@/services/diary';
 import * as expensesApi from '@/services/expenses';
+import * as membersApi from '@/services/members';
 import * as tripsApi from '@/services/trips';
 import type { DiaryEntry, Expense, Trip, TripActivity, UserCountry } from '@/types/models';
 
@@ -197,5 +198,27 @@ export const expenseActions = {
   async remove(id: string) {
     await expensesApi.deleteExpense(id);
     setState((s) => ({ ...s, expenses: s.expenses.filter((e) => e.id !== id) }));
+  },
+};
+
+export const memberActions = {
+  /** Joins a trip from an invite link, then loads its plan, spending and shared diary. */
+  async accept(token: string) {
+    const trip = await membersApi.acceptInvite(token);
+    if (state.userId) await loadTravelData(state.userId);
+    return trip;
+  },
+  /** Leaves a shared trip. My own diary entries stay mine; the rest of the trip disappears. */
+  async leave(tripId: string) {
+    const me = state.userId;
+    if (!me) return;
+    await membersApi.removeMember(tripId, me);
+    setState((s) => ({
+      ...s,
+      trips: s.trips.filter((t) => t.id !== tripId),
+      entries: s.entries.filter((e) => e.trip_id !== tripId || e.user_id === me),
+      activities: s.activities.filter((a) => a.trip_id !== tripId),
+      expenses: s.expenses.filter((e) => e.trip_id !== tripId),
+    }));
   },
 };

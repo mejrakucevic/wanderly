@@ -41,7 +41,7 @@ export default function ExpenseFormScreen() {
   const backToTrip = () => goBack(trip ? { pathname: '/trip/[id]', params: { id: trip.id } } : '/trips');
 
   async function save() {
-    if (!trip || saving) return;
+    if (!trip || saving || trip.role === 'viewer') return;
     const value = Number(amount.replace(',', '.'));
     const next: typeof errors = {};
     if (!title.trim()) next.title = 'What was it for?';
@@ -88,7 +88,7 @@ export default function ExpenseFormScreen() {
       saveLabel={isEdit ? 'Save' : 'Add'}
       onSave={save}
       saving={saving}
-      error={trip ? saveError : 'This trip no longer exists.'}>
+      error={!trip ? 'This trip no longer exists.' : trip.role === 'viewer' ? 'You can view this trip but not change it.' : saveError}>
       {trip ? <ThemedText themeColor="textSecondary">For {trip.title}</ThemedText> : null}
       <TextField label={`Amount (${trip?.currency ?? 'EUR'})`} value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" error={errors.amount} autoFocus={!isEdit} />
       <TextField label="Description" value={title} onChangeText={setTitle} placeholder="Dinner by the harbour" error={errors.title} maxLength={150} />
