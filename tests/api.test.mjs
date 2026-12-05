@@ -4,17 +4,38 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-async function loadApi({ session = { access_token: 'test-token' }, fetch, url = 'http://localhost:3000' }) {
+async function loadApi({ session = { access_token: 'test-token' }, fetch, url = 'http://localhost:3000', hostUri }) {
   const source = await readFile(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
   const module = { exports: {} };
+  const supabase = { getSupabase: () => ({ auth: { getSession: async () => ({ data: { session }, error: null }) } }) };
+  const constants = { __esModule: true, default: { expoConfig: hostUri ? { hostUri } : null } };
   vm.runInNewContext(outputText, {
     module, exports: module.exports, process: { env: { EXPO_PUBLIC_API_URL: url } },
     Error, Promise, AbortController, setTimeout, clearTimeout, fetch,
-    require: () => ({ getSupabase: () => ({ auth: { getSession: async () => ({ data: { session }, error: null }) } }) }),
+    require: (name) => (name === 'expo-constants' ? constants : supabase),
   });
   return module.exports;
 }
+
+test('in development the API host follows the Expo dev server, so a new Wi-Fi address needs no .env change', async () => {
+  const { resolveApiUrl } = await loadApi({ fetch: () => assert.fail('No request') });
+  // Old address in .env.local, computer now on another network: the dev server's host wins, the port stays.
+  assert.equal(resolveApiUrl('http://192.168.0.173:3000', '192.168.1.113:8081'), 'http://192.168.1.113:3000');
+  assert.equal(resolveApiUrl('http://localhost:4000/', '10.0.0.7:8081'), 'http://10.0.0.7:4000');
+  assert.equal(resolveApiUrl(undefined, '192.168.1.113:8081'), 'http://192.168.1.113:3000');
+  // A deployed API is never replaced; tunnels and production builds (no dev host) keep the configured URL.
+  assert.equal(resolveApiUrl('https://api.wanderly.app', '192.168.1.113:8081'), 'https://api.wanderly.app');
+  assert.equal(resolveApiUrl('http://192.168.0.173:3000', 'abc-anonymous-8081.exp.direct'), 'http://192.168.0.173:3000');
+  assert.equal(resolveApiUrl('http://192.168.0.173:3000', undefined), 'http://192.168.0.173:3000');
+  assert.equal(resolveApiUrl('', undefined), undefined);
+});
+test('requests go to the dev server host', async () => {
+  let requested;
+  const api = await loadApi({ url: 'http://192.168.0.173:3000', hostUri: '192.168.1.113:8081', fetch: async (url) => { requested = url; return { status: 200, ok: true, json: async () => [] }; } });
+  await api.apiRequest('/api/trips');
+  assert.equal(requested, 'http://192.168.1.113:3000/api/trips');
+});
 
 test('data requests use the Node API with a bearer token', async () => {
   let request;

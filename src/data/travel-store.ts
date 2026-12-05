@@ -7,6 +7,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { apiBaseUrl } from '@/lib/api';
 import { useAuth } from '@/providers/auth-provider';
 import * as activitiesApi from '@/services/activities';
 import * as countriesApi from '@/services/countries';
@@ -48,7 +49,7 @@ function subscribe(listener: () => void) {
 
 export function errorMessage(cause: unknown) {
   if (cause instanceof Error && cause.name === 'AbortError') return 'The server took too long to answer. Check your connection and try again.';
-  if (cause instanceof TypeError) return 'Can’t reach the Wanderly server. Is the backend running?';
+  if (cause instanceof TypeError) return `Can’t reach the Wanderly server${apiBaseUrl ? ` at ${apiBaseUrl}` : ''}. Is the backend running, and is this device on the same Wi-Fi?`;
   return cause instanceof Error ? cause.message : 'Something went wrong. Please try again.';
 }
 
