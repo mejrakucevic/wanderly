@@ -1,10 +1,13 @@
+import { Image } from 'expo-image';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { AppIcon } from '@/components/ui/app-icon';
 import { Radius, Spacing } from '@/constants/theme';
+import { useTripPhotoUrl } from '@/lib/trip-photos';
 
-// Placeholder covers until photo uploads exist. Each trip keeps the same color.
+// Covers for trips without a photo. Each trip keeps the same color.
 const COVERS = [
   { background: '#7C3AED', shape: '#9B6BF2', text: '#FFFFFF' },
   { background: '#4C1D95', shape: '#6D3BBE', text: '#FFF7FF' },
@@ -19,16 +22,37 @@ export function coverFor(id: string) {
   return COVERS[hash % COVERS.length];
 }
 
-export function TripCover({ id, destination, height = 120, label }: { id: string; destination: string; height?: number; label?: string }) {
+/** The trip's cover photo (`coverPath`), or a colored cover with circles when it has none. */
+export function TripCover({ id, destination, height = 120, label, coverPath, children }: {
+  id: string;
+  destination: string;
+  height?: number;
+  label?: string;
+  coverPath?: string | null;
+  /** Drawn on top, e.g. a "change photo" button. */
+  children?: ReactNode;
+}) {
   const cover = coverFor(id);
+  const url = useTripPhotoUrl(coverPath);
+  const text = url ? '#FFFFFF' : cover.text;
   return (
     <View accessible={false} style={[styles.cover, { height, backgroundColor: cover.background }]}>
-      <View style={[styles.circle, styles.big, { backgroundColor: cover.shape }]} />
-      <View style={[styles.circle, styles.small, { backgroundColor: cover.shape }]} />
+      {url ? (
+        <>
+          <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+          <View style={styles.shade} />
+        </>
+      ) : (
+        <>
+          <View style={[styles.circle, styles.big, { backgroundColor: cover.shape }]} />
+          <View style={[styles.circle, styles.small, { backgroundColor: cover.shape }]} />
+        </>
+      )}
       <View style={styles.content}>
-        <AppIcon name="pin" color={cover.text} size={18} />
-        <ThemedText type="smallBold" style={{ color: cover.text, flexShrink: 1 }} numberOfLines={1}>{destination}</ThemedText>
+        <AppIcon name="pin" color={text} size={18} />
+        <ThemedText type="smallBold" style={{ color: text, flexShrink: 1 }} numberOfLines={1}>{destination}</ThemedText>
       </View>
+      {children}
       {label ? (
         <View style={styles.label}>
           <ThemedText type="small" style={{ color: '#2D193D', fontWeight: '700' }}>{label}</ThemedText>
@@ -41,6 +65,7 @@ export function TripCover({ id, destination, height = 120, label }: { id: string
 const styles = StyleSheet.create({
   cover: { borderRadius: Radius.small + 4, overflow: 'hidden', justifyContent: 'flex-end', padding: Spacing.three },
   circle: { position: 'absolute', borderRadius: Radius.pill, opacity: 0.6 },
+  shade: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(20, 11, 31, 0.3)' },
   big: { width: 180, height: 180, right: -40, top: -70 },
   small: { width: 70, height: 70, right: 110, top: 30 },
   content: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },

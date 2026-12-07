@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { EntryCard } from '@/components/diary/entry-card';
 import { PackingTab } from '@/components/trips/packing-tab';
@@ -18,7 +18,8 @@ import { Screen } from '@/components/ui/screen';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PLAN_CATEGORIES, planItemIcon, type PlanCategory } from '@/constants/plan';
 import { Spacing } from '@/constants/theme';
-import { useTravelData } from '@/data/travel-store';
+import { errorMessage, tripActions, useTravelData } from '@/data/travel-store';
+import { pickPhotos, removeTripPhoto, uploadTripPhoto } from '@/lib/trip-photos';
 import { memberName, useTripMembers } from '@/hooks/use-trip-members';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/providers/auth-provider';
@@ -75,7 +76,9 @@ export default function TripDetailScreen() {
       action={trip.role === 'owner'
         ? <IconButton icon="edit" label="Edit trip" onPress={() => router.push({ pathname: '/trip-form', params: { id: trip.id } })} />
         : <RoleBadge label={ROLE_LABEL[trip.role]} />}>
-      <TripCover id={trip.id} destination={trip.destination} height={170} label={tripCountdown(trip)} />
+      <TripCover id={trip.id} destination={trip.destination} height={190} label={tripCountdown(trip)} coverPath={trip.cover_image_path}>
+        {trip.role === 'owner' ? <CoverButton tripId={trip.id} userId={myId} current={trip.cover_image_path} /> : null}
+      </TripCover>
 
       <View style={styles.facts}>
         <Fact icon="calendar" label={formatDateRange(trip.start_date, trip.end_date)} detail={`${days} day${days === 1 ? '' : 's'}`} />
@@ -98,6 +101,38 @@ export default function TripDetailScreen() {
       {tab === 'packing' ? <PackingTab trip={trip} myId={myId} members={people.members} /> : null}
       {tab === 'people' ? <PeopleTab trip={trip} myId={myId} {...people} /> : null}
     </Screen>
+  );
+}
+
+/** Owner only: choose a new cover photo; the old file is removed afterwards. */
+function CoverButton({ tripId, userId, current }: { tripId: string; userId: string; current: string | null }) {
+  const theme = useTheme();
+  const [busy, setBusy] = useState(false);
+  async function change() {
+    const [photo] = await pickPhotos();
+    if (!photo) return;
+    setBusy(true);
+    try {
+      const path = await uploadTripPhoto(tripId, userId, photo);
+      await tripActions.update(tripId, { cover_image_path: path });
+      if (current && current !== path) await removeTripPhoto(current);
+    } catch (cause) {
+      Alert.alert('Cover photo', errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={current ? 'Change cover photo' : 'Add a cover photo'}
+      accessibilityState={{ busy }}
+      disabled={busy}
+      onPress={() => void change()}
+      style={({ pressed }) => [styles.coverButton, { backgroundColor: theme.bar }, pressed && { opacity: 0.8 }]}>
+      {busy ? <ActivityIndicator color={theme.text} /> : <AppIcon name="photo" color={theme.text} size={18} />}
+      <ThemedText type="smallBold">{current ? 'Change photo' : 'Cover photo'}</ThemedText>
+    </Pressable>
   );
 }
 
@@ -277,6 +312,7 @@ function ExpensesTab({ trip, expenses, canEdit }: { trip: Trip; expenses: Expens
 }
 
 const styles = StyleSheet.create({
+  coverButton: { position: 'absolute', top: Spacing.two, right: Spacing.two, flexDirection: 'row', alignItems: 'center', gap: Spacing.one, borderRadius: 999, paddingHorizontal: Spacing.three, minHeight: 36, opacity: 0.92 },
   facts: { flexDirection: 'row', gap: Spacing.three },
   role: { borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
   fact: { flex: 1, borderRadius: 20, padding: Spacing.three, gap: Spacing.one },

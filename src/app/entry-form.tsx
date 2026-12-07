@@ -1,6 +1,7 @@
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -11,7 +12,11 @@ import { FormSheet } from '@/components/ui/form-sheet';
 import { TextField } from '@/components/ui/text-field';
 import { Radius, Spacing } from '@/constants/theme';
 import { entryActions, errorMessage, useTravelData } from '@/data/travel-store';
+import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
+import { pickPhotos, uploadTripPhoto, type PickedPhoto } from '@/lib/trip-photos';
+import { useAuth } from '@/providers/auth-provider';
+import * as photosApi from '@/services/photos';
 import type { DiaryVisibility } from '@/types/models';
 import { parseISODate, todayISO } from '@/utils/format';
 import { goBack } from '@/utils/navigation';
@@ -38,6 +43,27 @@ export default function EntryFormScreen() {
   const [errors, setErrors] = useState<{ title?: string; date?: string; trip?: string }>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const userId = useAuth().session?.user.id ?? '';
+  // Photos: the ones already saved (minus those removed here) and new ones, uploaded on save.
+  const saved = useRequest(existing ? `photos-${existing.id}` : null, () => photosApi.listPhotos(existing!.id));
+  const [removed, setRemoved] = useState<string[]>([]);
+  const [added, setAdded] = useState<PickedPhoto[]>([]);
+  const keptPhotos = (saved.data ?? []).filter((p) => !removed.includes(p.id));
+  const photoCount = keptPhotos.length + added.length;
+
+  async function choosePhotos() {
+    const picked = await pickPhotos({ multiple: true });
+    setAdded((list) => [...list, ...picked].slice(0, Math.max(0, 10 - keptPhotos.length)));
+  }
+
+  /** Removes photos taken out here, then uploads and adds the new ones. */
+  async function savePhotos(entryId: string, tripOfEntry: string) {
+    for (const id of removed) await photosApi.deletePhoto(entryId, id);
+    for (const photo of added) {
+      const path = await uploadTripPhoto(tripOfEntry, userId, photo);
+      await photosApi.addPhoto(entryId, path);
+    }
+  }
 
   async function save() {
     if (saving) return;
@@ -53,9 +79,11 @@ export default function EntryFormScreen() {
     try {
       if (existing) {
         await entryActions.update(existing.id, input);
+        await savePhotos(existing.id, existing.trip_id);
         goBack({ pathname: '/entry/[id]', params: { id: existing.id } });
       } else {
         const entry = await entryActions.create(input);
+        await savePhotos(entry.id, entry.trip_id);
         goBack({ pathname: '/trips', params: { view: 'diary' } });
         router.push({ pathname: '/entry/[id]', params: { id: entry.id } });
       }
@@ -105,16 +133,50 @@ export default function EntryFormScreen() {
             : 'Only you can read this entry.'}
         </ThemedText>
       </View>
-      <View style={[styles.photos, { borderColor: theme.border }]}>
-        <AppIcon name="photo" color={theme.textSecondary} size={28} />
-        <ThemedText type="small" themeColor="textSecondary">Adding photos is coming soon.</ThemedText>
+      <View style={styles.group}>
+        <ThemedText type="smallBold">Photos {photoCount ? `· ${photoCount} of 10` : ''}</ThemedText>
+        {photoCount > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+            {keptPhotos.map((photo) => (
+              <Thumb key={photo.id} uri={photo.url} onRemove={() => setRemoved((ids) => [...ids, photo.id])} />
+            ))}
+            {added.map((photo, index) => (
+              <Thumb key={`${photo.uri}-${index}`} uri={photo.uri} onRemove={() => setAdded((list) => list.filter((_, i) => i !== index))} />
+            ))}
+          </ScrollView>
+        ) : null}
+        {photoCount < 10 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void choosePhotos()}
+            style={({ pressed }) => [styles.photos, { borderColor: theme.border }, pressed && { opacity: 0.7 }]}>
+            <AppIcon name="photo" color={theme.primary} size={28} />
+            <ThemedText type="smallBold" themeColor="primary">{photoCount ? 'Add more photos' : 'Add photos'}</ThemedText>
+          </Pressable>
+        ) : null}
       </View>
       {isEdit ? <ActionButton secondary label="Delete entry" onPress={confirmDelete} disabled={saving} /> : null}
     </FormSheet>
   );
 }
 
+/** A photo in the form with a button to take it out. */
+function Thumb({ uri, onRemove }: { uri: string | null; onRemove: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.thumb, { backgroundColor: theme.backgroundElement }]}>
+      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+      <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" onPress={onRemove} hitSlop={8} style={[styles.remove, { backgroundColor: theme.bar }]}>
+        <AppIcon name="close" color={theme.text} size={14} />
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  strip: { gap: Spacing.two },
+  thumb: { width: 96, height: 96, borderRadius: Radius.small, overflow: 'hidden' },
+  remove: { position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   group: { gap: Spacing.two },
   photos: { borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius.card, padding: Spacing.four, alignItems: 'center', gap: Spacing.two },
 });
