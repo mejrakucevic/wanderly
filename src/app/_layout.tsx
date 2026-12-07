@@ -43,6 +43,7 @@ function RootNavigator() {
         <Stack.Screen name="activity-form" options={{ presentation: 'modal' }} />
         <Stack.Screen name="join-trip" options={{ presentation: 'modal' }} />
         <Stack.Screen name="search" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="city-search" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       {/* Invite links open signed in or out; the screen asks to log in first when needed. */}
       <Stack.Screen name="invite/[token]" />

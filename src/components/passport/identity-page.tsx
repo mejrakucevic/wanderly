@@ -9,7 +9,7 @@ import { useAuth } from '@/providers/auth-provider';
 import { formatDate } from '@/utils/format';
 
 /** The passport's data page: your photo (or initial), name, email and travel totals. */
-export function IdentityPage({ countries, continents }: { countries: number; continents: number }) {
+export function IdentityPage({ countries, continents, cities }: { countries: number; continents: number; cities: number }) {
   const theme = useTheme();
   const { profile } = useProfile();
   const user = useAuth().session?.user;
@@ -39,6 +39,7 @@ export function IdentityPage({ countries, continents }: { countries: number; con
           {since ? <Field label="Traveller since" value={formatDate(since, { month: 'short', year: 'numeric' })} /> : null}
           <View style={styles.pair}>
             <Field label="Countries" value={String(countries)} accent={theme.visited} />
+            <Field label="Cities" value={String(cities)} accent={theme.text} />
             <Field label="Continents" value={String(continents)} accent={theme.primary} />
           </View>
         </View>
@@ -68,7 +69,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: Spacing.three, paddingHorizontal: Spacing.four },
   photo: { borderWidth: 2, borderRadius: 50, padding: 2, alignSelf: 'flex-start' },
   fields: { flex: 1, gap: Spacing.two },
-  pair: { flexDirection: 'row', gap: Spacing.five },
+  pair: { flexDirection: 'row', gap: Spacing.four },
   label: { fontSize: 10, lineHeight: 14, letterSpacing: 1.5 },
   value: { fontSize: 16, lineHeight: 22, fontWeight: '700' },
   mrzBox: { marginHorizontal: Spacing.three, borderRadius: Radius.small, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },

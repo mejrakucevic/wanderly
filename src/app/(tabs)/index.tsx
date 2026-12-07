@@ -21,7 +21,7 @@ export default function MapScreen() {
   const theme = useTheme();
   const safe = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const { countries } = useTravelData();
+  const { countries, cities } = useTravelData();
   const [selected, setSelected] = useState<string | null>(null);
   const current = useCurrentCountry();
   // After "where am I", open the country the phone is in as soon as it is known.
@@ -55,6 +55,7 @@ export default function MapScreen() {
         selected={selected}
         onSelect={setSelected}
         showsUserLocation={current.hasPermission}
+        cities={cities}
         insets={{ top: safe.top + TOP_BAR_HEIGHT, bottom: selected ? sheetHeight : bottom }}
       />
 

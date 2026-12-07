@@ -4,6 +4,7 @@ export type Row<T extends keyof Database['public']['Tables']> = Database['public
 export type Insert<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Insert'];
 export type Update<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Update'];
 export type Profile = Row<'profiles'>;
+export type UserCity = Row<'user_cities'>;
 /** owner: everything. editor: also changes the plan and spending. viewer: reads only. */
 export type TripRole = 'owner' | 'editor' | 'viewer';
 /** A trip as the API returns it: the stored fields plus my role in it. */

@@ -9,7 +9,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { CONTINENTS, continentOf } from '@/constants/continents';
 import { countryFlag, countryName } from '@/constants/countries';
 import { Radius, Spacing } from '@/constants/theme';
-import { countryActions, errorMessage, useTravelData } from '@/data/travel-store';
+import { cityActions, countryActions, errorMessage, useTravelData } from '@/data/travel-store';
 import { useTheme } from '@/hooks/use-theme';
 import type { CountryStatus } from '@/services/countries';
 
@@ -25,7 +25,8 @@ export function CountrySheet({ code, onClose, maxHeight, bottomInset = 0 }: {
   bottomInset?: number;
 }) {
   const theme = useTheme();
-  const { countries, trips } = useTravelData();
+  const { countries, trips, cities } = useTravelData();
+  const citiesHere = cities.filter((c) => c.country_code === code).sort((a, b) => a.name.localeCompare(b.name));
   const saved = countries.find((c) => c.country_code === code);
   const [busy, setBusy] = useState<CountryStatus | 'remove' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +110,35 @@ export function CountrySheet({ code, onClose, maxHeight, bottomInset = 0 }: {
         ) : null}
 
         <View style={styles.section}>
+          <ThemedText type="smallBold" themeColor="textSecondary">CITIES{citiesHere.length ? ` · ${citiesHere.length}` : ''}</ThemedText>
+          {citiesHere.map((city) => (
+            <Pressable
+              key={city.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${city.name}, ${city.status === 'visited' ? 'visited' : 'want to go'}. Options`}
+              onPress={() => Alert.alert(city.name, city.region ?? undefined, [
+                city.status === 'visited'
+                  ? { text: 'Move to “Want to go”', onPress: () => void run('wishlist', () => cityActions.setStatus(city.id, 'wishlist')) }
+                  : { text: 'I’ve been here', onPress: () => void run('visited', () => cityActions.setStatus(city.id, 'visited')) },
+                { text: 'Remove city', style: 'destructive', onPress: () => void run('remove', () => cityActions.remove(city.id)) },
+                { text: 'Cancel', style: 'cancel' },
+              ])}
+              style={({ pressed }) => [styles.city, { backgroundColor: theme.background }, pressed && { opacity: 0.7 }]}>
+              <AppIcon name={city.status === 'visited' ? 'check' : 'heart'} color={city.status === 'visited' ? theme.visited : theme.pinWishlist} size={18} />
+              <ThemedText style={styles.flex} numberOfLines={1}>{city.name}</ThemedText>
+              {city.region ? <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.region}>{city.region}</ThemedText> : null}
+            </Pressable>
+          ))}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/city-search', params: { country: code } })}
+            style={({ pressed }) => [styles.plan, { borderColor: theme.border }, pressed && { opacity: 0.7 }]}>
+            <AppIcon name="add" color={theme.primary} size={20} />
+            <ThemedText themeColor="primary" type="smallBold">Add a city in {name}</ThemedText>
+          </Pressable>
+        </View>
+
+        <View style={styles.section}>
           <ThemedText type="smallBold" themeColor="textSecondary">YOUR TRIPS HERE</ThemedText>
           {tripsHere.map((trip) => <TripCard key={trip.id} trip={trip} compact />)}
           <Pressable
@@ -143,5 +173,7 @@ const styles = StyleSheet.create({
   more: { position: 'absolute', right: Spacing.four },
   wish: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.two, minHeight: 48, borderRadius: Radius.pill },
   section: { gap: Spacing.two },
+  city: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 44, borderRadius: Radius.small, paddingHorizontal: Spacing.three },
+  region: { maxWidth: '45%' },
   plan: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius.card, padding: Spacing.three },
 });

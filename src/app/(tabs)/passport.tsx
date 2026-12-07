@@ -26,7 +26,8 @@ const CONTENT_DELAY = 450;
 /** Your travel passport: the countries you have been to on a world map, with totals per continent. */
 export default function PassportScreen() {
   const theme = useTheme();
-  const { countries, status, error, isLoading, reload } = useTravelData();
+  const { countries, cities, status, error, isLoading, reload } = useTravelData();
+  const visitedCities = cities.filter((c) => c.status === 'visited');
   const visited = countries.filter((c) => c.status === 'visited')
     .sort((a, b) => countryName(a.country_code).localeCompare(countryName(b.country_code)));
   const wishlist = countries.filter((c) => c.status === 'wishlist');
@@ -57,7 +58,7 @@ export default function PassportScreen() {
       refreshing={status === 'loading' && !isLoading}>
       <DataStatus isLoading={isLoading} error={error} onRetry={reload} />
 
-      {appear(<IdentityPage countries={visited.length} continents={continentsVisited} />)}
+      {appear(<IdentityPage countries={visited.length} continents={continentsVisited} cities={visitedCities.length} />)}
 
       {appear(
         <WorldSvg

@@ -1,0 +1,28 @@
+import { apiRequest } from '@/lib/api';
+import type { CountryStatus } from '@/services/countries';
+import type { UserCity } from '@/types/models';
+
+/** A city or town from the place search (OpenStreetMap via the backend). */
+export type PlaceResult = { place_id: string; name: string; country_code: string; region: string | null; latitude: number; longitude: number };
+
+export function searchPlaces(q: string, country?: string, near?: { latitude: number; longitude: number } | null) {
+  const params = new URLSearchParams({ q });
+  if (country) params.set('country', country);
+  if (near) {
+    params.set('lat', String(near.latitude));
+    params.set('lon', String(near.longitude));
+  }
+  return apiRequest<PlaceResult[]>(`/api/places/search?${params}`);
+}
+export function listCities() {
+  return apiRequest<UserCity[]>('/api/cities');
+}
+export function addCity(place: PlaceResult, status: CountryStatus, visitedAt?: string | null) {
+  return apiRequest<UserCity>('/api/cities', 'POST', { ...place, status, ...(visitedAt ? { visited_at: visitedAt } : {}) });
+}
+export function updateCity(id: string, input: { status?: CountryStatus; visited_at?: string | null }) {
+  return apiRequest<UserCity>(`/api/cities/${encodeURIComponent(id)}`, 'PATCH', input);
+}
+export function removeCity(id: string) {
+  return apiRequest<void>(`/api/cities/${encodeURIComponent(id)}`, 'DELETE');
+}

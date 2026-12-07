@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Platform, StyleSheet } from 'react-native';
-import MapView, { Circle, Polygon } from 'react-native-maps';
+import { Platform, StyleSheet, View } from 'react-native';
+import MapView, { Circle, Marker, Polygon } from 'react-native-maps';
 
 import { countryPosition } from '@/constants/countries';
 import { countryAt, countryBounds, countryPolygons, hasOutline } from '@/constants/world';
@@ -16,6 +16,8 @@ export type CountryMapProps = {
   insets: { top: number; bottom: number };
   /** Shows the blue "you are here" dot. Only pass true once location permission is granted. */
   showsUserLocation?: boolean;
+  /** Your cities, drawn as small dots. */
+  cities?: { id: string; name: string; latitude: number; longitude: number; status: string }[];
 };
 
 const VISITED_FILL = 'rgba(242, 153, 74, 0.85)';
@@ -38,7 +40,7 @@ const ANDROID_DARK = [
  * Full-screen world map (Apple Maps on iOS, Google Maps on Android). Countries you have been to are
  * filled orange, wishlist countries pink. Tapping anywhere selects the country under your finger.
  */
-export function CountryMap({ visited, wishlist, selected, onSelect, insets, showsUserLocation = false }: CountryMapProps) {
+export function CountryMap({ visited, wishlist, selected, onSelect, insets, showsUserLocation = false, cities = [] }: CountryMapProps) {
   const theme = useTheme();
   const map = useRef<MapView>(null);
   const [isReady, setIsReady] = useState(false);
@@ -98,6 +100,20 @@ export function CountryMap({ visited, wishlist, selected, onSelect, insets, show
           />
         ));
       })}
+      {cities.map((city) => (
+        <Marker
+          key={city.id}
+          coordinate={{ latitude: city.latitude, longitude: city.longitude }}
+          title={city.name}
+          anchor={{ x: 0.5, y: 0.5 }}
+          tracksViewChanges={false}>
+          <View style={[styles.cityDot, { backgroundColor: city.status === 'visited' ? '#FFFFFF' : theme.pinWishlist, borderColor: theme.passport }]} />
+        </Marker>
+      ))}
     </MapView>
   );
 }
+
+const styles = StyleSheet.create({
+  cityDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
+});
