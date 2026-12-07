@@ -45,14 +45,20 @@ export function PassportCover({ play }: { play: number }) {
     <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }, backdrop]} />
       <View style={styles.center}>
-        <Animated.View style={[styles.book, { backgroundColor: theme.passport, borderColor: theme.gold }, cover]}>
-          <View style={[styles.spine, { backgroundColor: 'rgba(0, 0, 0, 0.25)' }]} />
-          <ThemedText style={[styles.small, { color: theme.gold }]}>WANDERLY</ThemedText>
-          <View style={[styles.emblem, { borderColor: theme.gold }]}>
-            <AppIcon name="globe" color={theme.gold} size={64} />
+        <Animated.View style={[styles.book, { backgroundColor: theme.passport }, cover]}>
+          <View style={styles.spine} />
+          <View style={[styles.frame, { borderColor: theme.gold }]}>
+            <ThemedText style={[styles.small, { color: theme.gold }]}>WANDERLY</ThemedText>
+            <View style={[styles.crest, { borderColor: theme.gold }]}>
+              <View style={[styles.crestInner, { borderColor: theme.gold }]}>
+                <AppIcon name="globe" color={theme.gold} size={56} />
+              </View>
+            </View>
+            <ThemedText style={[styles.title, { color: theme.gold }]}>PASSPORT</ThemedText>
+            <View style={[styles.chip, { borderColor: theme.gold }]}>
+              <View style={[styles.chipLine, { backgroundColor: theme.gold }]} />
+            </View>
           </View>
-          <ThemedText style={[styles.title, { color: theme.gold }]}>PASSPORT</ThemedText>
-          <ThemedText style={[styles.small, { color: theme.gold }]}>TRAVEL · EXPLORE · REMEMBER</ThemedText>
         </Animated.View>
       </View>
     </View>
@@ -62,11 +68,16 @@ export function PassportCover({ play }: { play: number }) {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 80 },
   book: {
-    width: '72%', maxWidth: 320, aspectRatio: 0.7, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
-    gap: Spacing.four, transformOrigin: 'left center', boxShadow: '0 18px 40px rgba(0, 0, 0, 0.5)', overflow: 'hidden',
+    width: '64%', maxWidth: 280, aspectRatio: 0.7, borderRadius: 16, padding: 14,
+    transformOrigin: 'left center', boxShadow: '0 18px 40px rgba(0, 0, 0, 0.55)', overflow: 'hidden',
   },
-  spine: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 14 },
-  emblem: { width: 120, height: 120, borderRadius: 60, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 30, lineHeight: 36, fontWeight: '800', letterSpacing: 6 },
-  small: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 3 },
+  spine: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 10, backgroundColor: 'rgba(0, 0, 0, 0.28)' },
+  frame: { flex: 1, borderWidth: 1.5, borderRadius: 10, alignItems: 'center', justifyContent: 'space-evenly', paddingVertical: Spacing.three },
+  crest: { width: 108, height: 108, borderRadius: 54, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  crestInner: { width: 90, height: 90, borderRadius: 45, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: 4 },
+  small: { fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 3 },
+  // The little biometric-chip symbol printed on real passports.
+  chip: { width: 30, height: 20, borderRadius: 4, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  chipLine: { width: 14, height: 1.5 },
 });

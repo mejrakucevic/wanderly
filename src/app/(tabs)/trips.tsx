@@ -1,7 +1,8 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { DiaryList } from '@/components/diary/diary-list';
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trips/trip-card';
 import { TabScreen } from '@/components/navigation/tab-screen';
@@ -13,6 +14,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Stagger } from '@/components/ui/stagger';
 import { DataStatus } from '@/components/ui/data-status';
 import { SectionHeader } from '@/components/ui/section-header';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTravelData } from '@/data/travel-store';
 import { useTheme } from '@/hooks/use-theme';
@@ -24,12 +26,25 @@ const FILTERS = [
   { value: 'past', label: 'Past' },
   { value: 'all', label: 'All trips' },
 ] as const;
+type TripsView = 'trips' | 'diary';
+const VIEWS = [
+  { value: 'trips', label: 'Trips' },
+  { value: 'diary', label: 'Diary' },
+] as const;
 
+/** Your trips, and your travel diary on the second segment (?view=diary opens it). */
 export default function TripsScreen() {
   const theme = useTheme();
   const { trips, status, error, isLoading, reload } = useTravelData();
   const [filter, setFilter] = useState<Filter>('upcoming');
   const [query, setQuery] = useState('');
+  const requested = useLocalSearchParams<{ view?: string }>().view === 'diary' ? 'diary' : 'trips';
+  const [view, setView] = useState<TripsView>(requested);
+  const [shownRequest, setShownRequest] = useState(requested);
+  if (requested !== shownRequest) {
+    setShownRequest(requested);
+    setView(requested);
+  }
 
   const search = query.trim().toLowerCase();
   const matching = trips.filter((trip) => !search || `${trip.title} ${trip.destination}`.toLowerCase().includes(search));
@@ -47,10 +62,15 @@ export default function TripsScreen() {
   return (
     <TabScreen
       title="Trips"
-      action={<TopBarButton icon="add" label="Plan a new trip" onPress={newTrip} />}
+      action={view === 'trips'
+        ? <TopBarButton icon="add" label="Plan a new trip" onPress={newTrip} />
+        : <TopBarButton icon="add" label="Write a new entry" onPress={() => router.push('/entry-form')} />}
       onRefresh={reload}
       refreshing={status === 'loading' && !isLoading}>
       <DataStatus isLoading={isLoading} error={error} onRetry={reload} />
+      <SegmentedControl segments={VIEWS} value={view} onChange={setView} />
+      {view === 'diary' ? <DiaryList /> : (
+      <>
       <View style={[styles.search, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
         <AppIcon name="search" color={theme.textSecondary} size={18} />
         <TextInput
@@ -91,6 +111,8 @@ export default function TripsScreen() {
           </>
         )
       ) : null}
+      </>
+      )}
     </TabScreen>
   );
 }

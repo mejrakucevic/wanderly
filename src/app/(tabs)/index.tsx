@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CountryMap } from '@/components/map/country-map';
@@ -74,7 +74,7 @@ export default function MapScreen() {
 
       {selected ? (
         // The panel reaches the bottom of the screen; its content stops above the floating tab bar.
-        <Animated.View key={selected} entering={SlideInDown.springify().damping(20)} exiting={SlideOutDown.duration(200)} style={styles.sheet}>
+        <Animated.View key={selected} entering={FadeInDown.duration(220).easing(Easing.out(Easing.quad))} exiting={FadeOutDown.duration(160)} style={styles.sheet}>
           <CountrySheet code={selected} onClose={() => setSelected(null)} maxHeight={sheetHeight} bottomInset={bottom} />
         </Animated.View>
       ) : (

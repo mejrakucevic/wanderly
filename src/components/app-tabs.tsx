@@ -12,7 +12,6 @@ export default function AppTabs() {
       <Tabs.Screen name="index" options={{ title: 'Map' }} />
       <Tabs.Screen name="passport" options={{ title: 'Passport' }} />
       <Tabs.Screen name="trips" options={{ title: 'Trips' }} />
-      <Tabs.Screen name="diary" options={{ title: 'Diary' }} />
       <Tabs.Screen name="friends" options={{ title: 'Friends' }} />
     </Tabs>
   );

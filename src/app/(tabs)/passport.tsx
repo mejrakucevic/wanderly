@@ -7,6 +7,7 @@ import { WorldSvg } from '@/components/map/world-svg';
 import { TabScreen } from '@/components/navigation/tab-screen';
 import { TopBarButton } from '@/components/navigation/top-bar';
 import { IdentityPage } from '@/components/passport/identity-page';
+import { CountryStamp } from '@/components/passport/country-stamp';
 import { PassportCover } from '@/components/passport/passport-cover';
 import { ThemedText } from '@/components/themed-text';
 import { AppIcon } from '@/components/ui/app-icon';
@@ -94,6 +95,23 @@ export default function PassportScreen() {
       </Card>,
       )}
 
+      {visited.length > 0 ? appear(
+        <Card style={styles.card}>
+          <Heading title="Stamps" detail={`${visited.length} countr${visited.length === 1 ? 'y' : 'ies'} stamped`} />
+          <View style={styles.stamps}>
+            {visited.map((c, index) => (
+              <CountryStamp
+                key={`${opened}-${c.country_code}`}
+                code={c.country_code}
+                visitedAt={c.visited_at}
+                delay={CONTENT_DELAY + 500 + Math.min(index, 12) * 120}
+                onPress={() => openOnMap(c.country_code)}
+              />
+            ))}
+          </View>
+        </Card>,
+      ) : null}
+
       {appear(
       <Pressable accessibilityRole="button" accessibilityLabel={`My countries, ${visited.length} visited`} onPress={() => router.push('/countries')}>
         <Card style={styles.card}>
@@ -179,6 +197,7 @@ function Bar({ ratio, label, height = 22 }: { ratio: number; label?: string; hei
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
+  stamps: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -Spacing.two },
   card: { padding: Spacing.four, gap: Spacing.three },
   cardTitle: { fontSize: 24, lineHeight: 30, fontWeight: '700' },
   heading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

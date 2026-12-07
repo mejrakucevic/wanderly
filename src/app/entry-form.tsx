@@ -56,7 +56,7 @@ export default function EntryFormScreen() {
         goBack({ pathname: '/entry/[id]', params: { id: existing.id } });
       } else {
         const entry = await entryActions.create(input);
-        goBack('/diary');
+        goBack({ pathname: '/trips', params: { view: 'diary' } });
         router.push({ pathname: '/entry/[id]', params: { id: entry.id } });
       }
     } catch (cause) {
@@ -74,7 +74,7 @@ export default function EntryFormScreen() {
           setSaving(true);
           try {
             await entryActions.remove(existing.id);
-            router.dismissTo('/diary'); // the entry is gone, so return to the diary
+            router.dismissTo({ pathname: '/trips', params: { view: 'diary' } }); // the entry is gone, so return to the diary
           } catch (cause) {
             setSaveError(errorMessage(cause));
             setSaving(false);

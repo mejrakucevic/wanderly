@@ -3,20 +3,18 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { EntryCard } from '@/components/diary/entry-card';
-import { TabScreen } from '@/components/navigation/tab-screen';
-import { TopBarButton } from '@/components/navigation/top-bar';
 import { ActionButton } from '@/components/ui/action-button';
 import { ChipGroup } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Stagger } from '@/components/ui/stagger';
-import { DataStatus } from '@/components/ui/data-status';
 import { SectionHeader } from '@/components/ui/section-header';
+import { Stagger } from '@/components/ui/stagger';
 import { Spacing } from '@/constants/theme';
 import { useTravelData } from '@/data/travel-store';
 import { formatDate } from '@/utils/format';
 
-export default function DiaryScreen() {
-  const { entries, trips, status, error, isLoading, reload } = useTravelData();
+/** Your diary entries by month, with a filter per trip (shown in the Trips tab). */
+export function DiaryList() {
+  const { entries, trips, error, isLoading } = useTravelData();
   const [tripFilter, setTripFilter] = useState('all');
 
   const tripTitles = new Map(trips.map((t) => [t.id, t.title]));
@@ -36,14 +34,8 @@ export default function DiaryScreen() {
   });
 
   const write = () => router.push('/entry-form');
-
   return (
-    <TabScreen
-      title="Diary"
-      action={<TopBarButton icon="add" label="Write a new entry" onPress={write} />}
-      onRefresh={reload}
-      refreshing={status === 'loading' && !isLoading}>
-      <DataStatus isLoading={isLoading} error={error} onRetry={reload} />
+    <>
       {entries.length > 0 ? <ChipGroup label="Filter by trip" options={filterOptions} value={tripFilter} onChange={setTripFilter} /> : null}
 
       {[...months].map(([month, items]) => (
@@ -61,7 +53,7 @@ export default function DiaryScreen() {
             : <ActionButton label="Plan a trip first" onPress={() => router.push('/trip-form')} />}
         </>
       ) : null}
-    </TabScreen>
+    </>
   );
 }
 

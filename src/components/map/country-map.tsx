@@ -20,7 +20,7 @@ export type CountryMapProps = {
 
 const VISITED_FILL = 'rgba(242, 153, 74, 0.85)';
 const WISHLIST_FILL = 'rgba(245, 154, 198, 0.55)';
-const SELECTED_FILL = 'rgba(196, 160, 255, 0.3)';
+const SELECTED_FILL = 'rgba(169, 112, 255, 0.4)';
 
 /** Dark map style for Google Maps on Android (iOS follows `userInterfaceStyle`). */
 const ANDROID_DARK = [
