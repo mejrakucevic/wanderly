@@ -9,7 +9,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Tab icons by route name (the route files in src/app/(tabs)). */
-const ICONS: Record<string, AppIconName> = { index: 'map', passport: 'passport', trips: 'trips', diary: 'diary', friends: 'people' };
+const ICONS: Record<string, AppIconName> = { index: 'map', passport: 'passport', explore: 'compass', trips: 'trips', diary: 'diary', friends: 'people' };
 const PADDING = Spacing.one + 2;
 const GAP = Spacing.one;
 const SPRING = { damping: 18, stiffness: 180, mass: 0.8 };

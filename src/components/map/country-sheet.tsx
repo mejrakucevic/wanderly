@@ -109,6 +109,14 @@ export function CountrySheet({ code, onClose, maxHeight, bottomInset = 0 }: {
           </Pressable>
         ) : null}
 
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/explore/country/[code]', params: { code } })}
+          style={({ pressed }) => [styles.wish, { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 }]}>
+          <AppIcon name="compass" color={theme.primary} size={20} />
+          <ThemedText type="smallBold" themeColor="primary">Explore {name}: facts, weather, holidays</ThemedText>
+        </Pressable>
+
         <View style={styles.section}>
           <ThemedText type="smallBold" themeColor="textSecondary">CITIES{citiesHere.length ? ` · ${citiesHere.length}` : ''}</ThemedText>
           {citiesHere.map((city) => (

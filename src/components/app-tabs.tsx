@@ -11,6 +11,7 @@ export default function AppTabs() {
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: theme.background } }}>
       <Tabs.Screen name="index" options={{ title: 'Map' }} />
       <Tabs.Screen name="passport" options={{ title: 'Passport' }} />
+      <Tabs.Screen name="explore" options={{ title: 'Explore' }} />
       <Tabs.Screen name="trips" options={{ title: 'Trips' }} />
       <Tabs.Screen name="friends" options={{ title: 'Friends' }} />
     </Tabs>

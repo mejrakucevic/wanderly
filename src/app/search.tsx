@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,7 +27,11 @@ export default function SearchScreen() {
       return starts || a.name.localeCompare(b.name);
     });
 
-  const open = (code: string) => router.navigate({ pathname: '/', params: { country: code } });
+  // From Explore, a country opens its Explore page; otherwise it is shown on the map.
+  const target = useLocalSearchParams<{ target?: string }>().target;
+  const open = (code: string) => (target === 'explore'
+    ? router.replace({ pathname: '/explore/country/[code]', params: { code } })
+    : router.navigate({ pathname: '/', params: { country: code } }));
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.page, { backgroundColor: theme.background }]}>

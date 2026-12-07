@@ -35,6 +35,8 @@ function RootNavigator() {
         <Stack.Screen name="entry/[id]" />
         <Stack.Screen name="countries" />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="explore/country/[code]" />
+        <Stack.Screen name="explore/place/[title]" />
         {/* Create/edit forms open as modals (swipe down to dismiss on iOS). */}
         <Stack.Screen name="trip-form" options={{ presentation: 'modal' }} />
         <Stack.Screen name="entry-form" options={{ presentation: 'modal' }} />

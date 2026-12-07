@@ -23,13 +23,13 @@ export function ProfileAvatar() {
 }
 
 /** Pill that opens search for countries (and, later, cities). */
-export function SearchPill({ label = 'Search countries' }: { label?: string }) {
+export function SearchPill({ label = 'Search countries', target = 'map' }: { label?: string; target?: 'map' | 'explore' }) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="search"
       accessibilityLabel={label}
-      onPress={() => router.push('/search')}
+      onPress={() => router.push({ pathname: '/search', params: { target } })}
       style={({ pressed }) => [styles.search, { backgroundColor: theme.backgroundElement, borderColor: theme.border }, pressed && { opacity: 0.8 }]}>
       <AppIcon name="search" color={theme.textSecondary} size={20} />
       <ThemedText themeColor="textSecondary" numberOfLines={1}>{label}</ThemedText>
@@ -43,7 +43,8 @@ export function SearchPill({ label = 'Search countries' }: { label?: string }) {
  */
 export function TopBar({ title, search = false, action, transparent = false }: {
   title?: string;
-  search?: boolean;
+  /** Shows the search pill; 'explore' opens the chosen country's Explore page instead of the map. */
+  search?: boolean | 'explore';
   action?: ReactNode;
   transparent?: boolean;
 }) {
@@ -52,7 +53,7 @@ export function TopBar({ title, search = false, action, transparent = false }: {
     <View style={[styles.bar, !transparent && { backgroundColor: theme.bar }]}>
       <ProfileAvatar />
       <View style={styles.middle}>
-        {search ? <SearchPill /> : null}
+        {search ? <SearchPill target={search === 'explore' ? 'explore' : 'map'} label={search === 'explore' ? 'Search countries to explore' : undefined} /> : null}
         {title ? <ThemedText accessibilityRole="header" numberOfLines={1} style={styles.title}>{title}</ThemedText> : null}
       </View>
       {action ?? (search ? null : <View style={styles.spacer} />)}

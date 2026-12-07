@@ -10,7 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 type Props = PropsWithChildren<{
   title?: string;
   /** Shows the search pill in the top bar instead of a title. */
-  search?: boolean;
+  search?: boolean | 'explore';
   /** Round button on the right of the top bar. */
   action?: ReactNode;
   onRefresh?: () => void;
