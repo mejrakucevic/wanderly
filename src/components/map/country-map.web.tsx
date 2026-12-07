@@ -13,8 +13,8 @@ export function CountryMap({ visited, wishlist, selected, onSelect, insets }: Co
     <View style={[StyleSheet.absoluteFill, styles.sea, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <WorldSvg
         fillFor={fillFor}
-        land="#3A3A40"
-        border="#1B1B1F"
+        land="#3D2B4C"
+        border="#1D1326"
         selected={selected}
         selectedStroke={theme.text}
         onSelect={onSelect}
@@ -26,6 +26,6 @@ export function CountryMap({ visited, wishlist, selected, onSelect, insets }: Co
 }
 
 const styles = StyleSheet.create({
-  sea: { backgroundColor: '#121215', justifyContent: 'center' },
+  sea: { backgroundColor: '#140C1B', justifyContent: 'center' },
   map: { maxHeight: '100%' },
 });

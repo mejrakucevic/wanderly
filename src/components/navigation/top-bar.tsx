@@ -4,22 +4,20 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { AppIcon } from '@/components/ui/app-icon';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useAuth } from '@/providers/auth-provider';
 
-/** Round button with the first letter of your email; opens your profile. */
+/** Your profile photo (or initial); opens your profile. */
 export function ProfileAvatar() {
-  const theme = useTheme();
-  const email = useAuth().session?.user.email ?? '';
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Your profile"
       onPress={() => router.push('/profile')}
       hitSlop={6}
-      style={({ pressed }) => [styles.avatar, { backgroundColor: theme.primary, borderColor: theme.text }, pressed && { opacity: 0.8 }]}>
-      <ThemedText style={styles.initial} themeColor="onPrimary">{(email.charAt(0) || '?').toUpperCase()}</ThemedText>
+      style={({ pressed }) => pressed && { opacity: 0.8, transform: [{ scale: 0.95 }] }}>
+      <UserAvatar size={SIZE} />
     </Pressable>
   );
 }
@@ -81,8 +79,6 @@ const SIZE = 52;
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
-  avatar: { width: SIZE, height: SIZE, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  initial: { fontSize: 22, lineHeight: 28, fontWeight: '600' },
   middle: { flex: 1, alignItems: 'center' },
   title: { fontSize: 24, lineHeight: 32, fontWeight: '700' },
   spacer: { width: SIZE },

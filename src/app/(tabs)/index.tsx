@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CountryMap } from '@/components/map/country-map';
@@ -73,11 +74,11 @@ export default function MapScreen() {
 
       {selected ? (
         // The panel reaches the bottom of the screen; its content stops above the floating tab bar.
-        <View style={styles.sheet}>
-          <CountrySheet key={selected} code={selected} onClose={() => setSelected(null)} maxHeight={sheetHeight} bottomInset={bottom} />
-        </View>
+        <Animated.View key={selected} entering={SlideInDown.springify().damping(20)} exiting={SlideOutDown.duration(200)} style={styles.sheet}>
+          <CountrySheet code={selected} onClose={() => setSelected(null)} maxHeight={sheetHeight} bottomInset={bottom} />
+        </Animated.View>
       ) : (
-        <View pointerEvents="box-none" style={[styles.controls, { bottom }]}>
+        <Animated.View entering={FadeIn.delay(150)} exiting={FadeOut.duration(150)} pointerEvents="box-none" style={[styles.controls, { bottom }]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="My countries"
@@ -93,7 +94,7 @@ export default function MapScreen() {
             style={({ pressed }) => [styles.fab, { backgroundColor: theme.primary }, pressed && { opacity: 0.85 }]}>
             <AppIcon name="add" color={theme.onPrimary} size={30} />
           </Pressable>
-        </View>
+        </Animated.View>
       )}
     </View>
   );

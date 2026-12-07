@@ -1,9 +1,13 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { WorldSvg } from '@/components/map/world-svg';
 import { TabScreen } from '@/components/navigation/tab-screen';
 import { TopBarButton } from '@/components/navigation/top-bar';
+import { IdentityPage } from '@/components/passport/identity-page';
+import { PassportCover } from '@/components/passport/passport-cover';
 import { ThemedText } from '@/components/themed-text';
 import { AppIcon } from '@/components/ui/app-icon';
 import { Card } from '@/components/ui/card';
@@ -15,6 +19,8 @@ import { useTravelData } from '@/data/travel-store';
 import { useTheme } from '@/hooks/use-theme';
 
 const PREVIEW_COUNT = 5;
+/** The page content starts appearing while the cover is still opening. */
+const CONTENT_DELAY = 450;
 
 /** Your travel passport: the countries you have been to on a world map, with totals per continent. */
 export default function PassportScreen() {
@@ -26,6 +32,13 @@ export default function PassportScreen() {
   const visitedCodes = new Set(visited.map((c) => c.country_code));
   const percent = Math.round((visited.length / WORLD_COUNTRY_COUNT) * 100);
   const continents = continentProgress(visitedCodes);
+  const continentsVisited = CONTINENT_IDS.filter((id) => continents[id].visited > 0).length;
+
+  // Every time the tab opens, the cover swings open and the pages appear one after another.
+  const [opened, setOpened] = useState(0);
+  useFocusEffect(useCallback(() => { setOpened((n) => n + 1); }, []));
+  let order = 0;
+  const appear = (child: ReactNode) => <Appear key={`${opened}-${order}`} index={order++}>{child}</Appear>;
 
   const share = () => {
     void Share.share({
@@ -35,6 +48,7 @@ export default function PassportScreen() {
   const openOnMap = (code: string) => router.navigate({ pathname: '/', params: { country: code } });
 
   return (
+    <View style={styles.page}>
     <TabScreen
       title="Passport"
       action={<TopBarButton icon="share" label="Share your passport" onPress={share} />}
@@ -42,14 +56,19 @@ export default function PassportScreen() {
       refreshing={status === 'loading' && !isLoading}>
       <DataStatus isLoading={isLoading} error={error} onRetry={reload} />
 
-      <WorldSvg
-        fillFor={(code) => (visitedCodes.has(code) ? theme.visited : undefined)}
-        land={theme.land}
-        border={theme.background}
-        onSelect={openOnMap}
-        dots={[...visitedCodes]}
-      />
+      {appear(<IdentityPage countries={visited.length} continents={continentsVisited} />)}
 
+      {appear(
+        <WorldSvg
+          fillFor={(code) => (visitedCodes.has(code) ? theme.visited : undefined)}
+          land={theme.land}
+          border={theme.background}
+          onSelect={openOnMap}
+          dots={[...visitedCodes]}
+        />,
+      )}
+
+      {appear(
       <Card style={styles.card}>
         <ThemedText style={styles.cardTitle}>In total</ThemedText>
         <View style={styles.totals}>
@@ -72,8 +91,10 @@ export default function PassportScreen() {
         <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
           Based on the {WORLD_COUNTRY_COUNT} UN member and observer states
         </ThemedText>
-      </Card>
+      </Card>,
+      )}
 
+      {appear(
       <Pressable accessibilityRole="button" accessibilityLabel={`My countries, ${visited.length} visited`} onPress={() => router.push('/countries')}>
         <Card style={styles.card}>
           <Heading title="My countries" detail={wishlist.length > 0 ? `${wishlist.length} more on your “Want to go” list` : undefined} />
@@ -92,8 +113,10 @@ export default function PassportScreen() {
             </ThemedText>
           ) : null}
         </Card>
-      </Pressable>
+      </Pressable>,
+      )}
 
+      {appear(
       <Card style={styles.card}>
         <Heading title="My continents" />
         {CONTINENT_IDS.map((id) => {
@@ -107,9 +130,17 @@ export default function PassportScreen() {
             </View>
           );
         })}
-      </Card>
+      </Card>,
+      )}
     </TabScreen>
+    <PassportCover play={opened} />
+    </View>
   );
+}
+
+/** A passport section that slides up into place after the cover opens, one after another. */
+function Appear({ index, children }: { index: number; children: ReactNode }) {
+  return <Animated.View entering={FadeInDown.delay(CONTENT_DELAY + index * 90).duration(450)}>{children}</Animated.View>;
 }
 
 function Heading({ title, detail }: { title: string; detail?: string }) {
@@ -125,21 +156,29 @@ function Heading({ title, detail }: { title: string; detail?: string }) {
   );
 }
 
+/** Progress bar that fills from empty when it appears. */
 function Bar({ ratio, label, height = 22 }: { ratio: number; label?: string; height?: number }) {
   const theme = useTheme();
-  const width = ratio > 0 ? Math.max(ratio * 100, 4) : 0; // a visible dot for the first country
+  const reduceMotion = useReducedMotion();
+  const target = ratio > 0 ? Math.max(ratio * 100, 4) : 0; // a visible dot for the first country
+  const width = useSharedValue(reduceMotion ? target : 0);
+  useEffect(() => {
+    width.value = reduceMotion ? target : withDelay(CONTENT_DELAY + 300, withTiming(target, { duration: 900 }));
+  }, [target, reduceMotion, width]);
+  const fill = useAnimatedStyle(() => ({ width: `${width.value}%` }));
   return (
     <View
       accessibilityRole="progressbar"
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
       style={[styles.track, { height, backgroundColor: theme.backgroundSelected }]}>
-      <View style={[styles.fill, { width: `${width}%`, backgroundColor: theme.visited }]} />
+      <Animated.View style={[styles.fill, { backgroundColor: theme.visited }, fill]} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1 },
   card: { padding: Spacing.four, gap: Spacing.three },
   cardTitle: { fontSize: 24, lineHeight: 30, fontWeight: '700' },
   heading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

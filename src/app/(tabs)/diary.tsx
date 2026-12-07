@@ -8,6 +8,7 @@ import { TopBarButton } from '@/components/navigation/top-bar';
 import { ActionButton } from '@/components/ui/action-button';
 import { ChipGroup } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Stagger } from '@/components/ui/stagger';
 import { DataStatus } from '@/components/ui/data-status';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Spacing } from '@/constants/theme';
@@ -48,7 +49,7 @@ export default function DiaryScreen() {
       {[...months].map(([month, items]) => (
         <View key={month} style={styles.section}>
           <SectionHeader title={month} />
-          {items.map((entry) => <EntryCard key={entry.id} entry={entry} tripTitle={tripFilter === 'all' ? tripTitles.get(entry.trip_id) : undefined} />)}
+          {items.map((entry, index) => <Stagger key={entry.id} index={index}><EntryCard entry={entry} tripTitle={tripFilter === 'all' ? tripTitles.get(entry.trip_id) : undefined} /></Stagger>)}
         </View>
       ))}
 

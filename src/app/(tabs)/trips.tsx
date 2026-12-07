@@ -10,6 +10,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { AppIcon } from '@/components/ui/app-icon';
 import { ChipGroup } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Stagger } from '@/components/ui/stagger';
 import { DataStatus } from '@/components/ui/data-status';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Radius, Spacing } from '@/constants/theme';
@@ -72,7 +73,7 @@ export default function TripsScreen() {
       {sections.map((section) => (
         <View key={section.key} style={styles.section}>
           <SectionHeader title={section.title} detail={`${section.trips.length} trip${section.trips.length === 1 ? '' : 's'}`} />
-          {section.trips.map((trip) => <TripCard key={trip.id} trip={trip} compact={section.key === 'past'} />)}
+          {section.trips.map((trip, index) => <Stagger key={trip.id} index={index}><TripCard trip={trip} compact={section.key === 'past'} /></Stagger>)}
         </View>
       ))}
 

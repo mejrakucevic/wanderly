@@ -9,6 +9,7 @@ import { AppIcon } from '@/components/ui/app-icon';
 import { Card } from '@/components/ui/card';
 import { DataStatus } from '@/components/ui/data-status';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Stagger } from '@/components/ui/stagger';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTravelData } from '@/data/travel-store';
 import { useTheme } from '@/hooks/use-theme';
@@ -38,7 +39,7 @@ export default function FriendsScreen() {
       {friends.length > 0 ? (
         <>
           <ThemedText themeColor="textSecondary">People you share trips with. Invite more from a trip’s People tab.</ThemedText>
-          {friends.map((friend) => <FriendCard key={friend.userId} friend={friend} />)}
+          {friends.map((friend, index) => <Stagger key={friend.userId} index={index}><FriendCard friend={friend} /></Stagger>)}
         </>
       ) : null}
 

@@ -1,6 +1,6 @@
 /**
- * Wanderly's colors. The app always uses its dark look: a near-black background, orange for
- * countries you have been to and blue for actions and the selected tab.
+ * Wanderly's colors. The app always uses its dark look: deep purple surfaces with lilac for actions
+ * and the selected tab, orange for countries you have been to and pink for your wishlist.
  */
 
 import '@/global.css';
@@ -9,25 +9,28 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   dark: {
-    text: '#F4F4F6',
-    background: '#1B1B1F',
-    backgroundElement: '#2A2A30',
-    backgroundSelected: '#3A3A42',
-    textSecondary: '#A0A0AB',
-    primary: '#3D8BFD',
-    onPrimary: '#FFFFFF',
-    border: '#3A3A42',
-    accent: '#26334A',
-    danger: '#FF7A85',
+    text: '#FFF7FF',
+    background: '#1D1326',
+    backgroundElement: '#2B1D36',
+    backgroundSelected: '#423055',
+    textSecondary: '#C4B4D0',
+    primary: '#C4A0FF',
+    onPrimary: '#27113E',
+    border: '#493552',
+    accent: '#352146',
+    danger: '#FFB4BE',
     /** Countries you have been to. */
     visited: '#F2994A',
-    onVisited: '#1B1B1F',
+    onVisited: '#2A1405',
     /** Countries on your wishlist. */
-    pinWishlist: '#A78BFA',
+    pinWishlist: '#F59AC6',
     /** Land on the flat passport map. */
-    land: '#D3D3D8',
+    land: '#DCD0E8',
     /** Header bars and the floating tab bar. */
-    bar: '#141417',
+    bar: '#160E1D',
+    /** Passport cover. */
+    passport: '#4B2A78',
+    gold: '#E8C77A',
   },
 } as const;
 

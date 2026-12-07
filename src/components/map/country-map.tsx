@@ -19,24 +19,24 @@ export type CountryMapProps = {
 };
 
 const VISITED_FILL = 'rgba(242, 153, 74, 0.85)';
-const WISHLIST_FILL = 'rgba(167, 139, 250, 0.5)';
-const SELECTED_FILL = 'rgba(255, 255, 255, 0.12)';
+const WISHLIST_FILL = 'rgba(245, 154, 198, 0.55)';
+const SELECTED_FILL = 'rgba(196, 160, 255, 0.3)';
 
 /** Dark map style for Google Maps on Android (iOS follows `userInterfaceStyle`). */
 const ANDROID_DARK = [
-  { elementType: 'geometry', stylers: [{ color: '#212125' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#9a9aa3' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#1b1b1f' }] },
-  { featureType: 'administrative', elementType: 'geometry.stroke', stylers: [{ color: '#4a4a52' }] },
+  { elementType: 'geometry', stylers: [{ color: '#271a31' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#b6a6c4' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#1d1326' }] },
+  { featureType: 'administrative', elementType: 'geometry.stroke', stylers: [{ color: '#5a4468' }] },
   { featureType: 'poi', stylers: [{ visibility: 'off' }] },
   { featureType: 'road', stylers: [{ visibility: 'off' }] },
   { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#121215' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#140c1b' }] },
 ];
 
 /**
  * Full-screen world map (Apple Maps on iOS, Google Maps on Android). Countries you have been to are
- * filled orange, wishlist countries purple. Tapping anywhere selects the country under your finger.
+ * filled orange, wishlist countries pink. Tapping anywhere selects the country under your finger.
  */
 export function CountryMap({ visited, wishlist, selected, onSelect, insets, showsUserLocation = false }: CountryMapProps) {
   const theme = useTheme();

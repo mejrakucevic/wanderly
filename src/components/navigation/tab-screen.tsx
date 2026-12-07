@@ -1,5 +1,6 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TopBar } from '@/components/navigation/top-bar';
@@ -28,7 +29,7 @@ export function TabScreen({ title, search, action, onRefresh, refreshing = false
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} /> : undefined}>
-        <View style={styles.content}>{children}</View>
+        <Animated.View entering={FadeIn.duration(250)} style={styles.content}>{children}</Animated.View>
       </ScrollView>
     </View>
   );
