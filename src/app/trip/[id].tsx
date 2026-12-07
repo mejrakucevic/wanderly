@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { EntryCard } from '@/components/diary/entry-card';
+import { PackingTab } from '@/components/trips/packing-tab';
 import { PeopleTab } from '@/components/trips/people-tab';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trips/trip-cover';
@@ -24,10 +25,11 @@ import { useAuth } from '@/providers/auth-provider';
 import type { Expense, Trip, TripActivity } from '@/types/models';
 import { daysBetween, formatDate, formatDateRange, formatMoney, tripCountdown } from '@/utils/format';
 
-type Tab = 'plan' | 'expenses' | 'diary' | 'people';
+type Tab = 'plan' | 'expenses' | 'packing' | 'diary' | 'people';
 const TABS = [
   { value: 'plan', label: 'Plan' },
   { value: 'expenses', label: 'Spent' },
+  { value: 'packing', label: 'Packing' },
   { value: 'diary', label: 'Diary' },
   { value: 'people', label: 'People' },
 ] as const;
@@ -93,6 +95,7 @@ export default function TripDetailScreen() {
             .map((entry) => <EntryCard key={entry.id} entry={entry} tripTitle={author(entry.user_id)} />)}
         </View>
       ) : null}
+      {tab === 'packing' ? <PackingTab trip={trip} myId={myId} members={people.members} /> : null}
       {tab === 'people' ? <PeopleTab trip={trip} myId={myId} {...people} /> : null}
     </Screen>
   );
