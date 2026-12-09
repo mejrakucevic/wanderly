@@ -47,6 +47,7 @@ export default function EntryDetailScreen() {
       action={isMine ? <IconButton icon="edit" label="Edit entry" onPress={() => router.push({ pathname: '/entry-form', params: { id: entry.id } })} /> : undefined}>
       {!isMine ? <ThemedText type="small" themeColor="primary">Shared with the trip by another traveller</ThemedText> : null}
       {isMine && entry.visibility === 'trip' ? <ThemedText type="small" themeColor="textSecondary">Everyone in the trip can read this entry.</ThemedText> : null}
+      {isMine && entry.visibility === 'public' ? <ThemedText type="small" themeColor="textSecondary">Public: the trip and your share links that show the diary can read this entry.</ThemedText> : null}
       <EntryPhotos entryId={entry.id} version={entry.updated_at} canAdd={isMine} />
       {entry.content
         ? <ThemedText selectable style={styles.body}>{entry.content}</ThemedText>

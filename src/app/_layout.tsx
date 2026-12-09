@@ -49,6 +49,8 @@ function RootNavigator() {
       </Stack.Protected>
       {/* Invite links open signed in or out; the screen asks to log in first when needed. */}
       <Stack.Screen name="invite/[token]" />
+      {/* Public share links work for anyone, signed in or not. */}
+      <Stack.Screen name="share/[token]" />
       <Stack.Protected guard={!session}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>

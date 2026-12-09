@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Share, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { ShareLinks } from '@/components/trips/share-links';
 import { coverFor } from '@/components/trips/trip-cover';
 import { ActionButton } from '@/components/ui/action-button';
 import { AppIcon } from '@/components/ui/app-icon';
@@ -104,7 +105,7 @@ export function PeopleTab({ trip, myId, members, isLoading, error, reload }: Pro
         </Card>
       ) : null}
       {actionError ? <ThemedText accessibilityRole="alert" themeColor="danger">{actionError}</ThemedText> : null}
-      {isOwner ? <Invites trip={trip} /> : (
+      {isOwner ? <><Invites trip={trip} /><ShareLinks trip={trip} /></> : (
         <ActionButton secondary label="Leave this trip" onPress={() => confirmRemove({ user_id: myId, email: null, role: trip.role, joined_at: '' })} />
       )}
     </View>

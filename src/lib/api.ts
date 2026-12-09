@@ -60,3 +60,18 @@ export async function apiRequest<T>(path: string, method = 'GET', body?: unknown
     clearTimeout(timeout);
   }
 }
+
+/** A request that needs no sign-in (public share-link pages). Never sends a token. */
+export async function publicRequest<T>(path: string): Promise<T> {
+  if (!baseUrl) throw new Error('Add EXPO_PUBLIC_API_URL to .env.local and reload the app.');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`${baseUrl}${path}`, { signal: controller.signal });
+    const result = await response.json();
+    if (!response.ok) throw new ApiRequestError(typeof result?.error === 'string' ? result.error : 'The API request failed.', response.status);
+    return result as T;
+  } finally {
+    clearTimeout(timeout);
+  }
+}

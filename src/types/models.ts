@@ -11,7 +11,7 @@ export type TripRole = 'owner' | 'editor' | 'viewer';
 export type Trip = Row<'trips'> & { role: TripRole };
 export type DiaryEntry = Row<'diary_entries'>;
 /** private: only the author. trip: everyone in the trip. */
-export type DiaryVisibility = 'private' | 'trip';
+export type DiaryVisibility = 'private' | 'trip' | 'public';
 export type Location = Row<'locations'>;
 export type Expense = Row<'expenses'>;
 export type TripActivity = Row<'trip_activities'>;

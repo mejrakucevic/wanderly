@@ -24,6 +24,7 @@ import { goBack } from '@/utils/navigation';
 const VISIBILITY_OPTIONS = [
   { value: 'private', label: 'Only me' },
   { value: 'trip', label: 'Trip members' },
+  { value: 'public', label: 'Public' },
 ] as const;
 
 export default function EntryFormScreen() {
@@ -38,7 +39,7 @@ export default function EntryFormScreen() {
   const [title, setTitle] = useState(existing?.title ?? '');
   const [content, setContent] = useState(existing?.content ?? '');
   const [date, setDate] = useState(existing?.entry_date ?? todayISO());
-  const [visibility, setVisibility] = useState<DiaryVisibility>(existing?.visibility === 'trip' ? 'trip' : 'private');
+  const [visibility, setVisibility] = useState<DiaryVisibility>(existing?.visibility === 'trip' || existing?.visibility === 'public' ? existing.visibility : 'private');
   const chosenTrip = trips.find((t) => t.id === selectedTrip);
   const [errors, setErrors] = useState<{ title?: string; date?: string; trip?: string }>({});
   const [saving, setSaving] = useState(false);
@@ -128,9 +129,11 @@ export default function EntryFormScreen() {
         <ThemedText type="smallBold">Who can read it</ThemedText>
         <ChipGroup label="Who can read it" options={VISIBILITY_OPTIONS} value={visibility} onChange={setVisibility} />
         <ThemedText type="small" themeColor="textSecondary">
-          {visibility === 'trip'
-            ? (chosenTrip && chosenTrip.role === 'owner' ? 'Everyone you invite to this trip can read it.' : 'Everyone in this trip can read it.')
-            : 'Only you can read this entry.'}
+          {visibility === 'public'
+            ? 'Everyone in this trip can read it, and so can people you send a share link that shows the diary.'
+            : visibility === 'trip'
+              ? (chosenTrip && chosenTrip.role === 'owner' ? 'Everyone you invite to this trip can read it.' : 'Everyone in this trip can read it.')
+              : 'Only you can read this entry.'}
         </ThemedText>
       </View>
       <View style={styles.group}>
