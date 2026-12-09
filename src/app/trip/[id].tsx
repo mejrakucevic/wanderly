@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { EntryCard } from '@/components/diary/entry-card';
+import { BalancesCard } from '@/components/trips/balances-card';
 import { PackingTab } from '@/components/trips/packing-tab';
 import { PeopleTab } from '@/components/trips/people-tab';
 import { ThemedText } from '@/components/themed-text';
@@ -19,6 +20,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PLAN_CATEGORIES, planItemIcon, type PlanCategory } from '@/constants/plan';
 import { Spacing } from '@/constants/theme';
 import { errorMessage, tripActions, useTravelData } from '@/data/travel-store';
+import { amountInTrip } from '@/services/expenses';
 import { pickPhotos, removeTripPhoto, uploadTripPhoto } from '@/lib/trip-photos';
 import { memberName, useTripMembers } from '@/hooks/use-trip-members';
 import { useTheme } from '@/hooks/use-theme';
@@ -60,7 +62,8 @@ export default function TripDetailScreen() {
   }
 
   const expenses = travel.expenses.filter((e) => e.trip_id === trip.id);
-  const spent = expenses.reduce((sum, e) => sum + e.amount, 0);
+  // What the trip cost, in its currency; paybacks between people don't count.
+  const spent = expenses.filter((e) => !e.is_settlement).reduce((sum, e) => sum + amountInTrip(e), 0);
   const activities = travel.activities.filter((a) => a.trip_id === trip.id);
   const planned = activities.reduce((sum, a) => sum + (a.cost ?? 0), 0);
   const days = daysBetween(trip.start_date, trip.end_date) + 1;
@@ -90,7 +93,7 @@ export default function TripDetailScreen() {
 
       <SegmentedControl segments={TABS} value={tab} onChange={setTab} />
       {tab === 'plan' ? <PlanTab activities={activities} trip={trip} canEdit={canEdit} /> : null}
-      {tab === 'expenses' ? <ExpensesTab expenses={expenses} trip={trip} canEdit={canEdit} /> : null}
+      {tab === 'expenses' ? <ExpensesTab expenses={expenses} trip={trip} canEdit={canEdit} myId={myId} /> : null}
       {tab === 'diary' ? (
         <View style={styles.list}>
           <ActionButton label="Write a diary entry" onPress={() => router.push({ pathname: '/entry-form', params: { tripId: trip.id } })} />
@@ -261,10 +264,12 @@ function PlanSection({ trip, category, items, canEdit }: { trip: Trip; category:
   );
 }
 
-function ExpensesTab({ trip, expenses, canEdit }: { trip: Trip; expenses: Expense[]; canEdit: boolean }) {
+function ExpensesTab({ trip, expenses, canEdit, myId }: { trip: Trip; expenses: Expense[]; canEdit: boolean; myId: string }) {
   const theme = useTheme();
   const totals = new Map<string, number>();
-  expenses.forEach((e) => totals.set(e.category, (totals.get(e.category) ?? 0) + e.amount));
+  expenses.filter((e) => !e.is_settlement).forEach((e) => totals.set(e.category, (totals.get(e.category) ?? 0) + amountInTrip(e)));
+  // Reloads the balances whenever spending changes.
+  const version = expenses.map((e) => `${e.id}:${e.amount_in_base}`).join(',');
   const sorted = [...expenses].sort((a, b) => b.expense_date.localeCompare(a.expense_date));
 
   return (
@@ -273,6 +278,7 @@ function ExpensesTab({ trip, expenses, canEdit }: { trip: Trip; expenses: Expens
         Log what you spend on the go: coffee, taxis, souvenirs. Prices in your plan already count as planned, so you don’t need to add them here.
       </ThemedText>
       {canEdit ? <ActionButton label="Log spending" onPress={() => router.push({ pathname: '/expense-form', params: { tripId: trip.id } })} /> : null}
+      <BalancesCard trip={trip} myId={myId} version={version} />
       {totals.size > 0 ? (
         <View style={styles.categories}>
           {[...totals].sort((a, b) => b[1] - a[1]).map(([category, total]) => (
@@ -289,18 +295,23 @@ function ExpensesTab({ trip, expenses, canEdit }: { trip: Trip; expenses: Expens
             <Pressable
               key={expense.id}
               accessibilityRole="button"
-              accessibilityLabel={`${expense.title}, ${formatMoney(expense.amount, trip.currency)}`}
-              accessibilityHint={canEdit ? 'Opens this spending to edit or delete it' : undefined}
-              disabled={!canEdit}
+              accessibilityLabel={`${expense.title}, ${formatMoney(Number(expense.amount), expense.currency ?? trip.currency)}`}
+              accessibilityHint={canEdit && !expense.is_settlement ? 'Opens this spending to edit or delete it' : undefined}
+              disabled={!canEdit || expense.is_settlement}
               onPress={() => router.push({ pathname: '/expense-form', params: { id: expense.id } })}
               style={[styles.expense, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
               <View style={styles.flex}>
-                <ThemedText>{expense.title}</ThemedText>
+                <ThemedText>{expense.is_settlement ? '💸 Payback' : expense.title}</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary" style={styles.capitalize}>
-                  {expense.category} · {formatDate(expense.expense_date, { day: 'numeric', month: 'short' })}
+                  {expense.is_settlement ? 'between people' : expense.category} · {formatDate(expense.expense_date, { day: 'numeric', month: 'short' })}
                 </ThemedText>
               </View>
-              <ThemedText type="smallBold">{formatMoney(expense.amount, trip.currency)}</ThemedText>
+              <View style={styles.amounts}>
+                <ThemedText type="smallBold">{formatMoney(Number(expense.amount), expense.currency ?? trip.currency)}</ThemedText>
+                {expense.currency && expense.currency !== trip.currency ? (
+                  <ThemedText type="small" themeColor="textSecondary">≈ {formatMoney(amountInTrip(expense), trip.currency)}</ThemedText>
+                ) : null}
+              </View>
             </Pressable>
           ))}
         </Card>
@@ -318,6 +329,7 @@ const styles = StyleSheet.create({
   fact: { flex: 1, borderRadius: 20, padding: Spacing.three, gap: Spacing.one },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   list: { gap: Spacing.three },
+  amounts: { alignItems: 'flex-end' },
   day: { gap: Spacing.two },
   activity: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two, minHeight: 52 },
   itemIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -8,13 +8,25 @@ import { ChipGroup } from '@/components/ui/chip';
 import { DateField } from '@/components/ui/date-field';
 import { FormSheet } from '@/components/ui/form-sheet';
 import { TextField } from '@/components/ui/text-field';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { errorMessage, expenseActions, useTravelData } from '@/data/travel-store';
-import { EXPENSE_CATEGORIES, type ExpenseCategory, type ExpenseInput } from '@/services/expenses';
+import { useRequest } from '@/hooks/use-request';
+import { useTheme } from '@/hooks/use-theme';
+import { memberName, useTripMembers } from '@/hooks/use-trip-members';
+import { useAuth } from '@/providers/auth-provider';
+import { EXPENSE_CATEGORIES, getRate, type ExpenseCategory, type ExpenseInput, type Share, type Split } from '@/services/expenses';
 import { parseISODate, todayISO } from '@/utils/format';
 import { goBack } from '@/utils/navigation';
 
 const CATEGORY_OPTIONS = EXPENSE_CATEGORIES.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }));
+type SplitKind = 'none' | 'equal' | 'exact' | 'percent';
+const SPLIT_OPTIONS = [
+  { value: 'none', label: 'Only the payer' },
+  { value: 'equal', label: 'Equally' },
+  { value: 'exact', label: 'Exact amounts' },
+  { value: 'percent', label: 'Percent' },
+] as const;
+const toNumber = (text: string) => Number(text.replace(',', '.'));
 
 export default function ExpenseFormScreen() {
   const { id, tripId } = useLocalSearchParams<{ id?: string; tripId?: string }>();
@@ -34,7 +46,28 @@ export default function ExpenseFormScreen() {
     if (!trip) return today;
     return today < trip.start_date ? trip.start_date : today > trip.end_date ? trip.end_date : today;
   });
-  const [errors, setErrors] = useState<{ title?: string; amount?: string; date?: string }>({});
+  const theme = useTheme();
+  const myId = useAuth().session?.user.id ?? '';
+  const { members } = useTripMembers(trip?.id);
+  const existingShares = (Array.isArray(existing?.shares) ? existing.shares : []) as Share[];
+  const [payer, setPayer] = useState(existing?.paid_by ?? existing?.user_id ?? myId);
+  // An expense whose only share is the payer's is "only the payer".
+  const [splitKind, setSplitKind] = useState<SplitKind>(() => {
+    if (!existing || existingShares.length === 0) return 'none';
+    if (existingShares.length === 1 && existingShares[0].user_id === (existing.paid_by ?? existing.user_id)) return 'none';
+    return (existing.split_type as SplitKind) ?? 'equal';
+  });
+  const [chosen, setChosen] = useState<string[]>(existingShares.map((s) => s.user_id));
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(existingShares.map((s) => [s.user_id, String(existing?.split_type === 'percent' ? s.percent ?? '' : s.amount)])));
+  const [currency, setCurrency] = useState(existing?.currency ?? trip?.currency ?? 'EUR');
+  const [manualRate, setManualRate] = useState(existing?.fx_source === 'manual' && existing.fx_rate ? String(existing.fx_rate) : '');
+  const tripCurrency = trip?.currency ?? 'EUR';
+  const foreign = /^[A-Z]{3}$/.test(currency) && currency !== tripCurrency;
+  const rate = useRequest(foreign ? `${currency}-${tripCurrency}-${date}` : null, () => getRate(currency, tripCurrency, date));
+  // Everyone in the trip is part of an equal split unless taken out.
+  const people = members.map((m) => m.user_id);
+  const inSplit = chosen.length ? chosen : people;
+  const [errors, setErrors] = useState<{ title?: string; amount?: string; date?: string; split?: string; currency?: string }>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -47,10 +80,29 @@ export default function ExpenseFormScreen() {
     if (!title.trim()) next.title = 'What was it for?';
     if (!amount.trim() || !Number.isFinite(value) || value <= 0) next.amount = 'Enter an amount above 0.';
     if (!parseISODate(date)) next.date = 'Choose a date.';
+    if (!/^[A-Z]{3}$/.test(currency)) next.currency = 'Use a 3-letter code, e.g. EUR, BAM or USD.';
+    let split: Split = { type: 'equal', user_ids: [payer] };
+    if (splitKind === 'equal') {
+      if (!inSplit.length) next.split = 'Choose who shares it.';
+      split = { type: 'equal', user_ids: inSplit };
+    } else if (splitKind === 'exact' || splitKind === 'percent') {
+      const entries = people.map((id) => ({ id, value: toNumber(values[id] ?? '') })).filter((e) => Number.isFinite(e.value) && e.value > 0);
+      const sum = entries.reduce((a, e) => a + e.value, 0);
+      if (splitKind === 'exact' && Math.abs(sum - value) > 0.005) next.split = `The amounts add up to ${sum.toFixed(2)}, not ${value.toFixed(2)}.`;
+      if (splitKind === 'percent' && Math.abs(sum - 100) > 0.001) next.split = `The percentages add up to ${sum}, not 100.`;
+      split = splitKind === 'exact'
+        ? { type: 'exact', shares: entries.map((e) => ({ user_id: e.id, amount: e.value })) }
+        : { type: 'percent', shares: entries.map((e) => ({ user_id: e.id, percent: e.value })) };
+    }
+    const typedRate = toNumber(manualRate);
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    const input: ExpenseInput = { title: title.trim(), amount: Math.round(value * 100) / 100, category, expense_date: date };
+    const input: ExpenseInput = {
+      title: title.trim(), amount: Math.round(value * 100) / 100, category, expense_date: date,
+      currency, paid_by: payer, split,
+      ...(foreign && manualRate.trim() && typedRate > 0 ? { exchange_rate: typedRate } : {}),
+    };
     setSaving(true);
     setSaveError(null);
     try {
@@ -90,14 +142,85 @@ export default function ExpenseFormScreen() {
       saving={saving}
       error={!trip ? 'This trip no longer exists.' : trip.role === 'viewer' ? 'You can view this trip but not change it.' : saveError}>
       {trip ? <ThemedText themeColor="textSecondary">For {trip.title}</ThemedText> : null}
-      <TextField label={`Amount (${trip?.currency ?? 'EUR'})`} value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" error={errors.amount} autoFocus={!isEdit} />
+      <View style={styles.row}>
+        <View style={styles.flex}>
+          <TextField label="Amount" value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" error={errors.amount} autoFocus={!isEdit} />
+        </View>
+        <View style={styles.currency}>
+          <TextField label="Currency" value={currency} onChangeText={(text) => setCurrency(text.toUpperCase())} autoCapitalize="characters" maxLength={3} error={errors.currency} />
+        </View>
+      </View>
+      {foreign ? (
+        <View style={[styles.box, { backgroundColor: theme.accent }]}>
+          <ThemedText type="small">
+            {rate.data
+              ? `1 ${currency} = ${rate.data.rate.toFixed(4)} ${tripCurrency} (${rate.data.source === 'peg' ? 'fixed peg' : `rate of ${rate.data.rate_date}`})`
+              : rate.error ? `${rate.error}` : 'Looking up the exchange rate…'}
+          </ThemedText>
+          <TextField label={`Your rate (${tripCurrency} for 1 ${currency})`} value={manualRate} onChangeText={setManualRate} placeholder={rate.data ? rate.data.rate.toFixed(4) : 'e.g. your card’s rate'} keyboardType="decimal-pad" hint="Optional: leave empty to use the rate above" />
+        </View>
+      ) : null}
       <TextField label="Description" value={title} onChangeText={setTitle} placeholder="Dinner by the harbour" error={errors.title} maxLength={150} />
       <View style={{ gap: Spacing.two }}>
         <ThemedText type="smallBold">Category</ThemedText>
         <ChipGroup label="Category" options={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
       </View>
       <DateField label="Date" value={date} onChange={setDate} error={errors.date} />
+      {members.length > 0 ? (
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="smallBold">Paid by</ThemedText>
+          <ChipGroup label="Paid by" options={members.map((m) => ({ value: m.user_id, label: memberName(m, myId) }))} value={payer} onChange={setPayer} />
+        </View>
+      ) : null}
+      {members.length > 1 ? (
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="smallBold">Split</ThemedText>
+          <ChipGroup label="Split" options={SPLIT_OPTIONS} value={splitKind} onChange={setSplitKind} />
+          {splitKind === 'equal' ? members.map((m) => {
+            const on = inSplit.includes(m.user_id);
+            return (
+              <ChipToggle
+                key={m.user_id}
+                label={memberName(m, myId)}
+                on={on}
+                onPress={() => setChosen(on ? inSplit.filter((id) => id !== m.user_id) : [...inSplit, m.user_id])}
+              />
+            );
+          }) : null}
+          {splitKind === 'exact' || splitKind === 'percent' ? members.map((m) => (
+            <View key={m.user_id} style={styles.shareRow}>
+              <ThemedText style={styles.flex}>{memberName(m, myId)}</ThemedText>
+              <TextInput
+                accessibilityLabel={`${memberName(m, myId)} ${splitKind === 'exact' ? `amount in ${currency}` : 'percent'}`}
+                value={values[m.user_id] ?? ''}
+                onChangeText={(text) => setValues((all) => ({ ...all, [m.user_id]: text }))}
+                placeholder={splitKind === 'exact' ? '0.00' : '0'}
+                placeholderTextColor={theme.textSecondary}
+                keyboardType="decimal-pad"
+                style={[styles.shareInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+              />
+              <ThemedText themeColor="textSecondary">{splitKind === 'exact' ? currency : '%'}</ThemedText>
+            </View>
+          )) : null}
+          {errors.split ? <ThemedText type="small" themeColor="danger">{errors.split}</ThemedText> : null}
+          {splitKind === 'equal' ? <ThemedText type="small" themeColor="textSecondary">Split in whole cents, so it always adds up exactly.</ThemedText> : null}
+        </View>
+      ) : null}
       {isEdit ? <ActionButton secondary label="Delete" onPress={confirmDelete} disabled={saving} /> : null}
     </FormSheet>
   );
 }
+
+/** A person in an equal split: tap to take them out or put them back. */
+function ChipToggle({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return <ActionButton secondary={!on} label={`${on ? '✓ ' : ''}${label}`} onPress={onPress} />;
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', gap: Spacing.three },
+  flex: { flex: 1 },
+  currency: { width: 110 },
+  box: { borderRadius: Radius.small, padding: Spacing.three, gap: Spacing.two },
+  shareRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 48 },
+  shareInput: { width: 96, borderWidth: 1, borderRadius: Radius.small, paddingHorizontal: Spacing.two, paddingVertical: Spacing.two, fontSize: 16, textAlign: 'right' },
+});
