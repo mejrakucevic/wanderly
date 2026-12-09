@@ -86,7 +86,7 @@ export default function TripDetailScreen() {
       action={trip.role === 'owner'
         ? <IconButton icon="edit" label="Edit trip" onPress={() => router.push({ pathname: '/trip-form', params: { id: trip.id } })} />
         : <RoleBadge label={ROLE_LABEL[trip.role]} />}>
-      <TripCover id={trip.id} destination={trip.destination} height={190} label={tripCountdown(trip)} coverPath={trip.cover_image_path}>
+      <TripCover id={trip.id} destination={trip.destination} height={190} label={tripCountdown(trip)} coverPath={trip.cover_image_path} credit>
         {trip.role === 'owner' ? <CoverButton tripId={trip.id} userId={myId} current={trip.cover_image_path} /> : null}
       </TripCover>
 
