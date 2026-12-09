@@ -33,19 +33,23 @@ export default function CitySearchScreen() {
   const saved = new Set(cities.map((c) => c.place_id));
   const search = query.trim();
 
-  // Searches shortly after typing stops, so every keystroke doesn't send a request.
+  const [submitted, setSubmitted] = useState<string | null>(null);
+
+  // Searches shortly after typing stops, so every keystroke doesn't send a request. Enter searches
+  // right away and may use the server's backup search when live search is down.
   useEffect(() => {
     if (search.length < 2) return;
     let active = true;
+    const onPurpose = submitted === search;
     const timer = setTimeout(() => {
       setSearching(true);
-      searchPlaces(search, country || undefined, countryPosition(country))
+      searchPlaces(search, country || undefined, countryPosition(country), onPurpose)
         .then((rows) => { if (active) { setResults(rows); setError(null); } })
         .catch((cause) => { if (active) setError(errorMessage(cause)); })
         .finally(() => { if (active) setSearching(false); });
-    }, 350);
+    }, onPurpose ? 0 : 350);
     return () => { active = false; clearTimeout(timer); };
-  }, [search, country]);
+  }, [search, country, submitted]);
 
   async function add(place: PlaceResult) {
     if (saved.has(place.place_id) || adding) return;
@@ -82,6 +86,7 @@ export default function CitySearchScreen() {
             autoFocus
             autoCorrect={false}
             returnKeyType="search"
+            onSubmitEditing={() => setSubmitted(search)}
             style={[styles.text, { color: theme.text }]}
           />
           {searching ? <ActivityIndicator color={theme.primary} /> : null}

@@ -5,8 +5,10 @@ import type { UserCity } from '@/types/models';
 /** A city or town from the place search (OpenStreetMap via the backend). */
 export type PlaceResult = { place_id: string; name: string; country_code: string; region: string | null; latitude: number; longitude: number };
 
-export function searchPlaces(q: string, country?: string, near?: { latitude: number; longitude: number } | null) {
+export function searchPlaces(q: string, country?: string, near?: { latitude: number; longitude: number } | null, submit = false) {
   const params = new URLSearchParams({ q });
+  // Enter: when live search is down, the server may use its backup search.
+  if (submit) params.set('submit', '1');
   if (country) params.set('country', country);
   if (near) {
     params.set('lat', String(near.latitude));

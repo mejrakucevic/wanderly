@@ -21,20 +21,24 @@ export function PlaceField({ value, onChange, near }: { value: Place | null; onC
   const [error, setError] = useState<string | null>(null);
   const search = query.trim();
 
+  const [submitted, setSubmitted] = useState<string | null>(null);
+
   useEffect(() => {
     if (search.length < 2) return;
     let active = true;
+    // Enter searches right away (and may use the backup search); typing waits for a pause.
+    const onPurpose = submitted === search;
     const timer = setTimeout(() => {
       setSearching(true);
-      lookupPlaces(search, near)
+      lookupPlaces(search, near, onPurpose)
         .then((rows) => { if (active) { setResults(rows); setError(null); } })
         .catch((cause) => { if (active) setError(errorMessage(cause)); })
         .finally(() => { if (active) setSearching(false); });
-    }, 400);
+    }, onPurpose ? 0 : 400);
     return () => { active = false; clearTimeout(timer); };
-    // `near` is an object made each render; the search text is what should trigger a search.
+    // `near` is an object made each render; the search text (and Enter) should trigger a search.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
+  }, [search, submitted]);
 
   if (value) {
     return (
@@ -66,6 +70,7 @@ export function PlaceField({ value, onChange, near }: { value: Place | null; onC
           onChangeText={setQuery}
           autoCorrect={false}
           returnKeyType="search"
+          onSubmitEditing={() => setSubmitted(search)}
           style={[styles.text, { color: theme.text }]}
         />
         {searching ? <ActivityIndicator color={theme.primary} /> : null}
@@ -86,7 +91,7 @@ export function PlaceField({ value, onChange, near }: { value: Place | null; onC
           {place.kind ? <ThemedText type="small" themeColor="textSecondary">{place.kind.replace(/_/g, ' ')}</ThemedText> : null}
         </Pressable>
       ))}
-      <ThemedText type="small" themeColor="textSecondary">Optional. Places © OpenStreetMap contributors.</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">Optional: you can always save without a place. Places © OpenStreetMap contributors.</ThemedText>
     </View>
   );
 }

@@ -5,9 +5,11 @@ export type Place = { name: string; lat: number; lng: number; address?: string |
 /** A search result: a place plus what kind it is ("hotel", "museum"…). */
 export type PlaceResult = Required<Pick<Place, 'name' | 'lat' | 'lng'>> & { address: string | null; country_code: string | null; provider_id: string; kind: string | null };
 
-/** Any place (hotels, museums, addresses), ranked near `near` when given. */
-export function lookupPlaces(q: string, near?: { lat: number; lng: number } | null) {
+/** Any place (hotels, museums, addresses), ranked near `near` when given. `submit`: the user pressed Enter. */
+export function lookupPlaces(q: string, near?: { lat: number; lng: number } | null, submit = false) {
   const params = new URLSearchParams({ q, limit: '6' });
+  // Enter: when live search is down, the server may use its backup search.
+  if (submit) params.set('submit', '1');
   if (near) {
     params.set('lat', String(near.lat));
     params.set('lng', String(near.lng));
