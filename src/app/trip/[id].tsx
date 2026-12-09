@@ -202,14 +202,20 @@ function PlanTab({ trip, activities, canEdit, pins }: { trip: Trip; activities: 
       {PLAN_CATEGORIES.map((category) => (
         <PlanSection key={category.id} trip={trip} category={category} canEdit={canEdit} items={sorted.filter((a) => a.category === category.id)} />
       ))}
-      <Card style={styles.soon}>
+      <Card
+        style={styles.soon}
+        accessibilityLabel={canEdit ? 'Plan with AI' : 'Ask the AI about this trip'}
+        onPress={() => router.push({ pathname: '/trip-ai', params: { tripId: trip.id, mode: canEdit ? 'plan' : 'ask' } })}>
         <AppIcon name="sparkles" color={theme.primary} />
         <View style={styles.flex}>
-          <ThemedText type="smallBold">AI travel assistant · coming soon</ThemedText>
+          <ThemedText type="smallBold">{canEdit ? 'Plan with AI' : 'Ask the AI'}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Tell it your dates and budget, and it will suggest the cheapest stays and transport and fill in your plan.
+            {canEdit
+              ? 'Get ideas for every day of the trip and add the ones you like, or ask anything about your trip.'
+              : 'Ask what is planned, what to pack or what to see.'}
           </ThemedText>
         </View>
+        <AppIcon name="chevron" color={theme.textSecondary} />
       </Card>
     </View>
   );

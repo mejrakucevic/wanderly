@@ -34,6 +34,7 @@ function RootNavigator() {
         <Stack.Screen name="trip/[id]" />
         <Stack.Screen name="entry/[id]" />
         <Stack.Screen name="countries" />
+        <Stack.Screen name="trip-ai" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="person/[id]" />
         <Stack.Screen name="explore/country/[code]" />
