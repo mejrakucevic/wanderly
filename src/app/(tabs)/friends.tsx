@@ -3,12 +3,15 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { TabScreen } from '@/components/navigation/tab-screen';
+import { FeedView } from '@/components/social/feed-view';
+import { PeopleView } from '@/components/social/people-view';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { AppIcon } from '@/components/ui/app-icon';
 import { Card } from '@/components/ui/card';
 import { DataStatus } from '@/components/ui/data-status';
 import { EmptyState } from '@/components/ui/empty-state';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Stagger } from '@/components/ui/stagger';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTravelData } from '@/data/travel-store';
@@ -17,12 +20,19 @@ import { useTravelFriends, type TravelFriend } from '@/hooks/use-travel-friends'
 import { useAuth } from '@/providers/auth-provider';
 
 const ROLE: Record<string, string> = { owner: 'Owner', editor: 'Can edit', viewer: 'Can view' };
+type FriendsView = 'feed' | 'people' | 'buddies';
+const VIEWS = [
+  { value: 'feed', label: 'Feed' },
+  { value: 'people', label: 'People' },
+  { value: 'buddies', label: 'Travel buddies' },
+] as const;
 
-/** People you travel with: everyone in your shared trips. */
+/** The Wanderly feed, finding people, and the people you travel with (everyone in your shared trips). */
 export default function FriendsScreen() {
   const myId = useAuth().session?.user.id;
   const travel = useTravelData();
   const [reloads, setReloads] = useState(0);
+  const [view, setView] = useState<FriendsView>('feed');
   const { friends, error, isLoading } = useTravelFriends(travel.trips, myId, reloads);
   const reload = () => {
     setReloads((n) => n + 1);
@@ -34,6 +44,11 @@ export default function FriendsScreen() {
       title="Friends"
       onRefresh={reload}
       refreshing={isLoading && friends.length > 0}>
+      <SegmentedControl segments={VIEWS} value={view} onChange={setView} />
+      {view === 'feed' ? <FeedView reloadKey={reloads} /> : null}
+      {view === 'people' ? <PeopleView /> : null}
+      {view === 'buddies' ? (
+      <>
       <DataStatus isLoading={(isLoading || travel.isLoading) && friends.length === 0} error={error ?? travel.error} onRetry={reload} />
 
       {friends.length > 0 ? (
@@ -53,6 +68,8 @@ export default function FriendsScreen() {
           <ActionButton label="Go to my trips" onPress={() => router.navigate('/trips')} />
           <ActionButton secondary label="I got an invite link" onPress={() => router.push('/join-trip')} />
         </>
+      ) : null}
+      </>
       ) : null}
     </TabScreen>
   );

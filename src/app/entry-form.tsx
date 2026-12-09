@@ -13,6 +13,7 @@ import { FormSheet } from '@/components/ui/form-sheet';
 import { TextField } from '@/components/ui/text-field';
 import { Radius, Spacing } from '@/constants/theme';
 import { entryActions, errorMessage, useTravelData } from '@/data/travel-store';
+import { useProfile } from '@/data/profile-store';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { pickPhotos, uploadTripPhoto, type PickedPhoto } from '@/lib/trip-photos';
@@ -45,6 +46,8 @@ export default function EntryFormScreen() {
   const chosenTrip = trips.find((t) => t.id === selectedTrip);
   const [errors, setErrors] = useState<{ title?: string; date?: string; trip?: string }>({});
   const [place, setPlace] = useState<Place | null>(asPlace(existing?.place));
+  const [inFeed, setInFeed] = useState(Boolean(existing?.posted_at));
+  const { profile } = useProfile();
   const near = middleOf([...activities.filter((a) => a.trip_id === selectedTrip).map((a) => asPlace(a.place)), ...entries.filter((e) => e.trip_id === selectedTrip && e.id !== existing?.id).map((e) => asPlace(e.place))]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -78,7 +81,8 @@ export default function EntryFormScreen() {
     if (!parseISODate(date)) next.date = 'Choose a date.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
-    const input = { trip_id: selectedTrip, title: title.trim(), content: content.trim(), entry_date: date, visibility, place };
+    // Only public entries can be in the feed; anything else takes the entry off it.
+    const input = { trip_id: selectedTrip, title: title.trim(), content: content.trim(), entry_date: date, visibility, place, in_feed: visibility === 'public' && inFeed };
     setSaving(true);
     setSaveError(null);
     try {
@@ -140,6 +144,26 @@ export default function EntryFormScreen() {
               ? (chosenTrip && chosenTrip.role === 'owner' ? 'Everyone you invite to this trip can read it.' : 'Everyone in this trip can read it.')
               : 'Only you can read this entry.'}
         </ThemedText>
+        {visibility === 'public' ? (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: inFeed }}
+            onPress={() => setInFeed(!inFeed)}
+            style={({ pressed }) => [styles.feed, { borderColor: inFeed ? theme.primary : theme.border, backgroundColor: inFeed ? theme.accent : 'transparent' }, pressed && { opacity: 0.8 }]}>
+            <View style={[styles.box, { borderColor: inFeed ? theme.primary : theme.border, backgroundColor: inFeed ? theme.primary : 'transparent' }]}>
+              {inFeed ? <AppIcon name="check" color={theme.onPrimary} size={14} /> : null}
+            </View>
+            <View style={styles.flexFill}>
+              <ThemedText type="smallBold">Post to the Wanderly feed</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Every Wanderly traveler can read it and see its photos, with your name and profile photo. Your trip and email stay hidden.
+              </ThemedText>
+              {inFeed && !profile?.full_name && !profile?.username ? (
+                <ThemedText type="small" themeColor="primary">Add a name on your Profile, or it shows as “Wanderly traveler”.</ThemedText>
+              ) : null}
+            </View>
+          </Pressable>
+        ) : null}
       </View>
       <View style={styles.group}>
         <ThemedText type="smallBold">Photos {photoCount ? `· ${photoCount} of 10` : ''}</ThemedText>
@@ -182,6 +206,9 @@ function Thumb({ uri, onRemove }: { uri: string | null; onRemove: () => void }) 
 }
 
 const styles = StyleSheet.create({
+  feed: { flexDirection: 'row', gap: Spacing.three, borderWidth: 1, borderRadius: Radius.small, padding: Spacing.three },
+  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  flexFill: { flex: 1, gap: Spacing.one },
   strip: { gap: Spacing.two },
   thumb: { width: 96, height: 96, borderRadius: Radius.small, overflow: 'hidden' },
   remove: { position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },

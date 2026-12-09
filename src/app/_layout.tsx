@@ -35,6 +35,7 @@ function RootNavigator() {
         <Stack.Screen name="entry/[id]" />
         <Stack.Screen name="countries" />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="person/[id]" />
         <Stack.Screen name="explore/country/[code]" />
         <Stack.Screen name="explore/place/[title]" />
         {/* Create/edit forms open as modals (swipe down to dismiss on iOS). */}

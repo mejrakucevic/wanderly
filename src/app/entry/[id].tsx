@@ -48,6 +48,7 @@ export default function EntryDetailScreen() {
       {!isMine ? <ThemedText type="small" themeColor="primary">Shared with the trip by another traveller</ThemedText> : null}
       {isMine && entry.visibility === 'trip' ? <ThemedText type="small" themeColor="textSecondary">Everyone in the trip can read this entry.</ThemedText> : null}
       {isMine && entry.visibility === 'public' ? <ThemedText type="small" themeColor="textSecondary">Public: the trip and your share links that show the diary can read this entry.</ThemedText> : null}
+      {entry.posted_at ? <ThemedText type="smallBold" themeColor="primary">🌍 In the Wanderly feed</ThemedText> : null}
       <EntryPhotos entryId={entry.id} version={entry.updated_at} canAdd={isMine} />
       {entry.content
         ? <ThemedText selectable style={styles.body}>{entry.content}</ThemedText>

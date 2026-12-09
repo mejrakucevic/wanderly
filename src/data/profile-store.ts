@@ -73,6 +73,12 @@ function base64ToBytes(base64: string) {
 }
 
 export const profileActions = {
+  /** Saves name, username and bio. A taken username comes back as an error to show. */
+  async update(fields: { full_name?: string | null; username?: string | null; bio?: string | null }) {
+    const profile = await updateProfile(fields);
+    setState((s) => ({ ...s, profile }));
+    return profile;
+  },
   /** Uploads a new photo (base64 from the image picker), saves it on the profile and removes the old file. */
   async setPhoto(base64: string, mimeType: string | undefined) {
     const userId = state.userId;

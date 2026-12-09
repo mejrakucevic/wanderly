@@ -1,12 +1,14 @@
 import { apiRequest } from '@/lib/api';
 import type { Place } from '@/services/places';
-import type { Insert, Update, DiaryEntry } from '@/types/models';
+import type { Insert, DiaryEntry } from '@/types/models';
 
 export type CreateDiaryEntry = Pick<Insert<'diary_entries'>, 'title' | 'content' | 'entry_date' | 'trip_id' | 'location_id' | 'visibility'> & {
   /** null removes the pin. */
   place?: Place | null;
+  /** Post to the Wanderly feed (needs visibility public), or take it off with false. */
+  in_feed?: boolean;
 };
-export type UpdateDiaryEntry = Pick<Update<'diary_entries'>, keyof CreateDiaryEntry>;
+export type UpdateDiaryEntry = Partial<CreateDiaryEntry>;
 
 export function listDiaryEntries(tripId?: string, limit = 20, offset = 0) {
   const tripFilter = tripId ? `&trip_id=${encodeURIComponent(tripId)}` : '';

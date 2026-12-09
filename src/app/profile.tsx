@@ -5,6 +5,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui/screen';
+import { TextField } from '@/components/ui/text-field';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { profileActions, useProfile } from '@/data/profile-store';
 import { Radius, Spacing } from '@/constants/theme';
@@ -79,6 +80,7 @@ export default function ProfileScreen() {
         <UserAvatar size={120} />
         <ThemedText type="smallBold" themeColor="primary">{photoBusy ? 'Saving…' : profile?.avatar_path ? 'Change photo' : 'Add a photo'}</ThemedText>
       </Pressable>
+      <AboutYou />
       <View style={[styles.account, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
         <ThemedText type="smallBold" themeColor="primary">Your account</ThemedText>
         <ThemedText selectable>{session?.user.email}</ThemedText>
@@ -99,6 +101,56 @@ export default function ProfileScreen() {
       </View>
       <ActionButton secondary label="My countries" onPress={() => router.push('/countries')} />
     </Screen>
+  );
+}
+
+const USERNAME = /^[A-Za-z0-9_]{3,30}$/;
+
+/** Name, username and bio: what other travelers see with your posts in the feed. */
+function AboutYou() {
+  const theme = useTheme();
+  const myId = useAuth().session?.user.id ?? '';
+  const { profile, loaded } = useProfile();
+  const [edits, setEdits] = useState<{ full_name?: string; username?: string; bio?: string }>({});
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const value = (key: 'full_name' | 'username' | 'bio') => edits[key] ?? profile?.[key] ?? '';
+  const change = (key: 'full_name' | 'username' | 'bio') => (text: string) => {
+    setEdits((all) => ({ ...all, [key]: text }));
+    setSaved(false);
+  };
+  const username = value('username').trim().replace(/^@/, '');
+  const usernameError = username && !USERNAME.test(username) ? 'Use 3–30 letters, numbers or underscores.' : undefined;
+
+  async function save() {
+    if (usernameError) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await profileActions.update({ full_name: value('full_name').trim() || null, username: username || null, bio: value('bio').trim() || null });
+      setEdits({});
+      setSaved(true); // stays until something changes
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!loaded) return null;
+  return (
+    <View style={[styles.account, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+      <ThemedText type="smallBold" themeColor="primary">About you</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">Shown with your posts in the Wanderly feed.</ThemedText>
+      <TextField label="Name" value={value('full_name')} onChangeText={change('full_name')} placeholder="Your name" maxLength={150} />
+      <TextField label="Username" value={value('username')} onChangeText={change('username')} placeholder="e.g. mia_travels" autoCapitalize="none" autoCorrect={false} maxLength={31} error={usernameError} />
+      <TextField label="Bio" value={value('bio')} onChangeText={change('bio')} placeholder="A few words about how you travel" multiline maxLength={2000} />
+      {error ? <ThemedText accessibilityRole="alert" themeColor="danger">{error}</ThemedText> : null}
+      {saved ? <ThemedText accessibilityLiveRegion="polite" type="smallBold" themeColor="primary">Saved.</ThemedText> : null}
+      <ActionButton label="Save" loading={saving} disabled={Boolean(usernameError)} onPress={() => void save()} />
+      <ActionButton secondary label="See my public profile" onPress={() => router.push({ pathname: '/person/[id]', params: { id: myId } })} />
+    </View>
   );
 }
 
