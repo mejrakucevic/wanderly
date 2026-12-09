@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { PlaceField } from '@/components/places/place-field';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { AppIcon } from '@/components/ui/app-icon';
@@ -19,6 +20,7 @@ import { useAuth } from '@/providers/auth-provider';
 import * as photosApi from '@/services/photos';
 import type { DiaryVisibility } from '@/types/models';
 import { parseISODate, todayISO } from '@/utils/format';
+import { asPlace, middleOf, type Place } from '@/services/places';
 import { goBack } from '@/utils/navigation';
 
 const VISIBILITY_OPTIONS = [
@@ -30,7 +32,7 @@ const VISIBILITY_OPTIONS = [
 export default function EntryFormScreen() {
   const theme = useTheme();
   const { id, tripId } = useLocalSearchParams<{ id?: string; tripId?: string }>();
-  const { trips, entries } = useTravelData();
+  const { trips, entries, activities } = useTravelData();
   const existing = entries.find((e) => e.id === id);
   const isEdit = Boolean(existing);
   const tripOptions = [...trips].sort((a, b) => b.start_date.localeCompare(a.start_date)).map((t) => ({ value: t.id, label: t.title }));
@@ -42,6 +44,8 @@ export default function EntryFormScreen() {
   const [visibility, setVisibility] = useState<DiaryVisibility>(existing?.visibility === 'trip' || existing?.visibility === 'public' ? existing.visibility : 'private');
   const chosenTrip = trips.find((t) => t.id === selectedTrip);
   const [errors, setErrors] = useState<{ title?: string; date?: string; trip?: string }>({});
+  const [place, setPlace] = useState<Place | null>(asPlace(existing?.place));
+  const near = middleOf([...activities.filter((a) => a.trip_id === selectedTrip).map((a) => asPlace(a.place)), ...entries.filter((e) => e.trip_id === selectedTrip && e.id !== existing?.id).map((e) => asPlace(e.place))]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const userId = useAuth().session?.user.id ?? '';
@@ -74,7 +78,7 @@ export default function EntryFormScreen() {
     if (!parseISODate(date)) next.date = 'Choose a date.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
-    const input = { trip_id: selectedTrip, title: title.trim(), content: content.trim(), entry_date: date, visibility };
+    const input = { trip_id: selectedTrip, title: title.trim(), content: content.trim(), entry_date: date, visibility, place };
     setSaving(true);
     setSaveError(null);
     try {
@@ -124,6 +128,7 @@ export default function EntryFormScreen() {
       </View>
       <TextField label="Title" value={title} onChangeText={setTitle} placeholder="The best sunset so far" error={errors.title} maxLength={150} />
       <DateField label="Date" value={date} onChange={setDate} error={errors.date} />
+      <PlaceField value={place} onChange={setPlace} near={near} />
       <TextField label="Your story" value={content} onChangeText={setContent} placeholder="What happened today? What do you want to remember?" multiline maxLength={50000} />
       <View style={styles.group}>
         <ThemedText type="smallBold">Who can read it</ThemedText>

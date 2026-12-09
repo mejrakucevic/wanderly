@@ -14,10 +14,12 @@ export type ShareLink = {
   last_viewed_at: string | null;
   created_at: string;
 };
+/** What a visitor sees of a pin. */
+export type PublicPlace = { name: string; address: string | null; lat: number; lng: number };
 export type PublicTrip = {
   trip: { title: string; destination: string; start_date: string; end_date: string; description: string | null; cover_url: string | null };
-  plan: { category: string; icon: string | null; title: string; description: string | null; activity_date: string; end_date: string | null; start_time: string | null }[] | null;
-  diary: { title: string; content: string; entry_date: string }[] | null;
+  plan: { category: string; icon: string | null; title: string; description: string | null; activity_date: string; end_date: string | null; start_time: string | null; place: PublicPlace | null }[] | null;
+  diary: { title: string; content: string; entry_date: string; place: PublicPlace | null }[] | null;
 };
 
 const path = (tripId: string) => `/api/trips/${encodeURIComponent(tripId)}/share-links`;

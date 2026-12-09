@@ -71,6 +71,7 @@ export default function PublicTripScreen() {
                         <AppIcon name={category?.icon ?? 'other'} color={theme.textSecondary} size={18} />
                         <View style={styles.flex}>
                           <ThemedText>{item.start_time ? `${item.start_time.slice(0, 5)} · ` : ''}{item.title}</ThemedText>
+                          {item.place ? <ThemedText type="small" themeColor="textSecondary">📍 {item.place.name}{item.place.address ? `, ${item.place.address}` : ''}</ThemedText> : null}
                           {item.description ? <ThemedText type="small" themeColor="textSecondary">{item.description}</ThemedText> : null}
                         </View>
                       </View>
@@ -90,6 +91,7 @@ export default function PublicTripScreen() {
               <Card key={`${entry.entry_date}-${index}`}>
                 <ThemedText type="small" themeColor="primary">{formatDate(entry.entry_date, { day: 'numeric', month: 'long', year: 'numeric' })}</ThemedText>
                 <ThemedText style={styles.entryTitle}>{entry.title}</ThemedText>
+                {entry.place ? <ThemedText type="small" themeColor="textSecondary">📍 {entry.place.name}</ThemedText> : null}
                 {entry.content ? <ThemedText style={styles.body}>{entry.content}</ThemedText> : null}
               </Card>
             ))}

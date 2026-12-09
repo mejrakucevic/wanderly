@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-nat
 
 import { EntryCard } from '@/components/diary/entry-card';
 import { BalancesCard } from '@/components/trips/balances-card';
+import { TripMap, type TripPin } from '@/components/trips/trip-map';
 import { PackingTab } from '@/components/trips/packing-tab';
 import { PeopleTab } from '@/components/trips/people-tab';
 import { ThemedText } from '@/components/themed-text';
@@ -21,6 +22,7 @@ import { PLAN_CATEGORIES, planItemIcon, type PlanCategory } from '@/constants/pl
 import { Spacing } from '@/constants/theme';
 import { errorMessage, tripActions, useTravelData } from '@/data/travel-store';
 import { amountInTrip } from '@/services/expenses';
+import { asPlace } from '@/services/places';
 import { pickPhotos, removeTripPhoto, uploadTripPhoto } from '@/lib/trip-photos';
 import { memberName, useTripMembers } from '@/hooks/use-trip-members';
 import { useTheme } from '@/hooks/use-theme';
@@ -67,6 +69,11 @@ export default function TripDetailScreen() {
   const activities = travel.activities.filter((a) => a.trip_id === trip.id);
   const planned = activities.reduce((sum, a) => sum + (a.cost ?? 0), 0);
   const days = daysBetween(trip.start_date, trip.end_date) + 1;
+  // Every pinned place of the trip: plan items and the diary entries I can read.
+  const pins: TripPin[] = [
+    ...activities.flatMap((a) => { const p = asPlace(a.place); return p ? [{ id: `a-${a.id}`, name: p.name, detail: a.title, lat: p.lat, lng: p.lng, kind: 'plan' as const }] : []; }),
+    ...travel.entries.filter((e) => e.trip_id === trip.id).flatMap((e) => { const p = asPlace(e.place); return p ? [{ id: `e-${e.id}`, name: p.name, detail: `Diary: ${e.title}`, lat: p.lat, lng: p.lng, kind: 'diary' as const }] : []; }),
+  ];
   // Viewers read the trip; the owner and editors change the plan and spending.
   const canEdit = trip.role !== 'viewer';
   const author = (userId: string) => (userId === myId ? undefined : `Shared by ${memberName(people.members.find((m) => m.user_id === userId))}`);
@@ -92,7 +99,7 @@ export default function TripDetailScreen() {
       <BudgetCard trip={trip} planned={planned} spent={spent} />
 
       <SegmentedControl segments={TABS} value={tab} onChange={setTab} />
-      {tab === 'plan' ? <PlanTab activities={activities} trip={trip} canEdit={canEdit} /> : null}
+      {tab === 'plan' ? <PlanTab activities={activities} trip={trip} canEdit={canEdit} pins={pins} /> : null}
       {tab === 'expenses' ? <ExpensesTab expenses={expenses} trip={trip} canEdit={canEdit} myId={myId} /> : null}
       {tab === 'diary' ? (
         <View style={styles.list}>
@@ -178,7 +185,7 @@ function BudgetCard({ trip, planned, spent }: { trip: Trip; planned: number; spe
   );
 }
 
-function PlanTab({ trip, activities, canEdit }: { trip: Trip; activities: TripActivity[]; canEdit: boolean }) {
+function PlanTab({ trip, activities, canEdit, pins }: { trip: Trip; activities: TripActivity[]; canEdit: boolean; pins: TripPin[] }) {
   const theme = useTheme();
   const planned = activities.reduce((sum, a) => sum + (a.cost ?? 0), 0);
   const sorted = [...activities].sort((a, b) =>
@@ -186,6 +193,7 @@ function PlanTab({ trip, activities, canEdit }: { trip: Trip; activities: TripAc
 
   return (
     <View style={styles.list}>
+      {pins.length ? <TripMap pins={pins} /> : null}
       {planned > 0 ? (
         <ThemedText type="small" themeColor="textSecondary">
           Planned total: <ThemedText type="smallBold">{formatMoney(planned, trip.currency)}</ThemedText>
@@ -247,6 +255,7 @@ function PlanSection({ trip, category, items, canEdit }: { trip: Trip; category:
               <View style={styles.flex}>
                 <ThemedText>{item.title}</ThemedText>
                 <ThemedText type="small" themeColor="primary">{itemWhen(item)}</ThemedText>
+                {asPlace(item.place) ? <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>📍 {asPlace(item.place)?.name}</ThemedText> : null}
                 {item.description ? <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>{item.description}</ThemedText> : null}
               </View>
               {item.cost != null ? <ThemedText type="smallBold">{formatMoney(item.cost, trip.currency)}</ThemedText> : null}
