@@ -32,7 +32,9 @@ export default function ActivityFormScreen() {
   const { id, tripId, category: initialCategory } = useLocalSearchParams<{ id?: string; tripId?: string; category?: string }>();
   const { trips, activities } = useTravelData();
   const existing = activities.find((a) => a.id === id);
-  const trip = trips.find((t) => t.id === (existing?.trip_id ?? tripId));
+  // Read optional values outside callbacks: the React Compiler turns `x?.id` inside them into `x.id`.
+  const tripOfItem = existing?.trip_id ?? tripId;
+  const trip = trips.find((t) => t.id === tripOfItem);
   const isEdit = Boolean(existing);
 
   const [category, setCategory] = useState<ActivityCategory>(
@@ -49,7 +51,9 @@ export default function ActivityFormScreen() {
   const [icon, setIcon] = useState<string | null>(existing?.icon ?? null);
   const [place, setPlace] = useState<Place | null>(asPlace(existing?.place));
   // Rank places near the trip's other pins first.
-  const near = middleOf(activities.filter((a) => a.trip_id === trip?.id && a.id !== existing?.id).map((a) => asPlace(a.place)));
+  const nearTripId = trip?.id ?? null;
+  const existingId = existing?.id ?? null;
+  const near = middleOf(activities.filter((a) => a.trip_id === nearTripId && a.id !== existingId).map((a) => asPlace(a.place)));
   const [errors, setErrors] = useState<{ title?: string; cost?: string }>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
