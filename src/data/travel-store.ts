@@ -7,14 +7,16 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { apiBaseUrl } from '@/lib/api';
 import { useAuth } from '@/providers/auth-provider';
 import * as activitiesApi from '@/services/activities';
+import * as citiesApi from '@/services/cities';
 import * as countriesApi from '@/services/countries';
 import * as diaryApi from '@/services/diary';
 import * as expensesApi from '@/services/expenses';
 import * as membersApi from '@/services/members';
 import * as tripsApi from '@/services/trips';
-import type { DiaryEntry, Expense, Trip, TripActivity, UserCountry } from '@/types/models';
+import type { DiaryEntry, Expense, Trip, TripActivity, UserCity, UserCountry } from '@/types/models';
 
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -27,9 +29,10 @@ export type TravelState = {
   activities: TripActivity[];
   expenses: Expense[];
   countries: UserCountry[];
+  cities: UserCity[];
 };
 
-const EMPTY: TravelState = { userId: null, status: 'idle', error: null, trips: [], entries: [], activities: [], expenses: [], countries: [] };
+const EMPTY: TravelState = { userId: null, status: 'idle', error: null, trips: [], entries: [], activities: [], expenses: [], countries: [], cities: [] };
 const PAGE_SIZE = 100; // the API's maximum page size
 
 let state = EMPTY;
@@ -48,7 +51,7 @@ function subscribe(listener: () => void) {
 
 export function errorMessage(cause: unknown) {
   if (cause instanceof Error && cause.name === 'AbortError') return 'The server took too long to answer. Check your connection and try again.';
-  if (cause instanceof TypeError) return 'Can’t reach the Wanderly server. Is the backend running?';
+  if (cause instanceof TypeError) return `Can’t reach the Wanderly server${apiBaseUrl ? ` at ${apiBaseUrl}` : ''}. Is the backend running, and is this device on the same Wi-Fi?`;
   return cause instanceof Error ? cause.message : 'Something went wrong. Please try again.';
 }
 
@@ -66,15 +69,17 @@ export async function loadTravelData(userId: string) {
   const id = ++loadId;
   setState((s) => ({ ...(s.userId === userId ? s : EMPTY), userId, status: 'loading', error: null }));
   try {
-    const [trips, entries, activities, expenses, countries] = await Promise.all([
+    const [trips, entries, activities, expenses, countries, cities] = await Promise.all([
       loadAll((limit, offset) => tripsApi.listTrips(limit, offset)),
       loadAll((limit, offset) => diaryApi.listDiaryEntries(undefined, limit, offset)),
       loadAll((limit, offset) => activitiesApi.listActivities(limit, offset)),
       loadAll((limit, offset) => expensesApi.listExpenses(limit, offset)),
       countriesApi.listCountries(),
+      // Cities need the cities migration; without it the rest of the app still loads.
+      citiesApi.listCities().catch(() => [] as UserCity[]),
     ]);
     if (id !== loadId) return; // a newer load (or sign-out) replaced this one
-    setState((s) => ({ ...s, status: 'ready', trips, entries, activities, expenses, countries }));
+    setState((s) => ({ ...s, status: 'ready', trips, entries, activities, expenses, countries, cities }));
   } catch (cause) {
     if (id !== loadId) return;
     setState((s) => ({ ...s, status: 'error', error: errorMessage(cause) }));
@@ -220,5 +225,24 @@ export const memberActions = {
       activities: s.activities.filter((a) => a.trip_id !== tripId),
       expenses: s.expenses.filter((e) => e.trip_id !== tripId),
     }));
+  },
+};
+
+export const cityActions = {
+  /** Adds a city; a visited city also marks its country as visited. */
+  async add(place: citiesApi.PlaceResult, status: countriesApi.CountryStatus) {
+    const city = await citiesApi.addCity(place, status);
+    setState((s) => ({ ...s, cities: [...s.cities, city] }));
+    const country = state.countries.find((c) => c.country_code === place.country_code);
+    if (status === 'visited' && country?.status !== 'visited') await countryActions.set(place.country_code, 'visited');
+    return city;
+  },
+  async setStatus(id: string, status: countriesApi.CountryStatus) {
+    const city = await citiesApi.updateCity(id, { status });
+    setState((s) => ({ ...s, cities: s.cities.map((c) => (c.id === id ? city : c)) }));
+  },
+  async remove(id: string) {
+    await citiesApi.removeCity(id);
+    setState((s) => ({ ...s, cities: s.cities.filter((c) => c.id !== id) }));
   },
 };

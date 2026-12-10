@@ -1,7 +1,9 @@
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { PlaceField } from '@/components/places/place-field';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { AppIcon } from '@/components/ui/app-icon';
@@ -11,20 +13,27 @@ import { FormSheet } from '@/components/ui/form-sheet';
 import { TextField } from '@/components/ui/text-field';
 import { Radius, Spacing } from '@/constants/theme';
 import { entryActions, errorMessage, useTravelData } from '@/data/travel-store';
+import { useProfile } from '@/data/profile-store';
+import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
+import { pickPhotos, uploadTripPhoto, type PickedPhoto } from '@/lib/trip-photos';
+import { useAuth } from '@/providers/auth-provider';
+import * as photosApi from '@/services/photos';
 import type { DiaryVisibility } from '@/types/models';
 import { parseISODate, todayISO } from '@/utils/format';
+import { asPlace, middleOf, type Place } from '@/services/places';
 import { goBack } from '@/utils/navigation';
 
 const VISIBILITY_OPTIONS = [
   { value: 'private', label: 'Only me' },
   { value: 'trip', label: 'Trip members' },
+  { value: 'public', label: 'Public' },
 ] as const;
 
 export default function EntryFormScreen() {
   const theme = useTheme();
   const { id, tripId } = useLocalSearchParams<{ id?: string; tripId?: string }>();
-  const { trips, entries } = useTravelData();
+  const { trips, entries, activities } = useTravelData();
   const existing = entries.find((e) => e.id === id);
   const isEdit = Boolean(existing);
   const tripOptions = [...trips].sort((a, b) => b.start_date.localeCompare(a.start_date)).map((t) => ({ value: t.id, label: t.title }));
@@ -33,11 +42,36 @@ export default function EntryFormScreen() {
   const [title, setTitle] = useState(existing?.title ?? '');
   const [content, setContent] = useState(existing?.content ?? '');
   const [date, setDate] = useState(existing?.entry_date ?? todayISO());
-  const [visibility, setVisibility] = useState<DiaryVisibility>(existing?.visibility === 'trip' ? 'trip' : 'private');
+  const [visibility, setVisibility] = useState<DiaryVisibility>(existing?.visibility === 'trip' || existing?.visibility === 'public' ? existing.visibility : 'private');
   const chosenTrip = trips.find((t) => t.id === selectedTrip);
   const [errors, setErrors] = useState<{ title?: string; date?: string; trip?: string }>({});
+  const [place, setPlace] = useState<Place | null>(asPlace(existing?.place));
+  const [inFeed, setInFeed] = useState(Boolean(existing?.posted_at));
+  const { profile } = useProfile();
+  const near = middleOf([...activities.filter((a) => a.trip_id === selectedTrip).map((a) => asPlace(a.place)), ...entries.filter((e) => e.trip_id === selectedTrip && e.id !== existing?.id).map((e) => asPlace(e.place))]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const userId = useAuth().session?.user.id ?? '';
+  // Photos: the ones already saved (minus those removed here) and new ones, uploaded on save.
+  const saved = useRequest(existing ? `photos-${existing.id}` : null, () => photosApi.listPhotos(existing!.id));
+  const [removed, setRemoved] = useState<string[]>([]);
+  const [added, setAdded] = useState<PickedPhoto[]>([]);
+  const keptPhotos = (saved.data ?? []).filter((p) => !removed.includes(p.id));
+  const photoCount = keptPhotos.length + added.length;
+
+  async function choosePhotos() {
+    const picked = await pickPhotos({ multiple: true });
+    setAdded((list) => [...list, ...picked].slice(0, Math.max(0, 10 - keptPhotos.length)));
+  }
+
+  /** Removes photos taken out here, then uploads and adds the new ones. */
+  async function savePhotos(entryId: string, tripOfEntry: string) {
+    for (const id of removed) await photosApi.deletePhoto(entryId, id);
+    for (const photo of added) {
+      const path = await uploadTripPhoto(tripOfEntry, userId, photo);
+      await photosApi.addPhoto(entryId, path);
+    }
+  }
 
   async function save() {
     if (saving) return;
@@ -47,16 +81,19 @@ export default function EntryFormScreen() {
     if (!parseISODate(date)) next.date = 'Choose a date.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
-    const input = { trip_id: selectedTrip, title: title.trim(), content: content.trim(), entry_date: date, visibility };
+    // Only public entries can be in the feed; anything else takes the entry off it.
+    const input = { trip_id: selectedTrip, title: title.trim(), content: content.trim(), entry_date: date, visibility, place, in_feed: visibility === 'public' && inFeed };
     setSaving(true);
     setSaveError(null);
     try {
       if (existing) {
         await entryActions.update(existing.id, input);
+        await savePhotos(existing.id, existing.trip_id);
         goBack({ pathname: '/entry/[id]', params: { id: existing.id } });
       } else {
         const entry = await entryActions.create(input);
-        goBack('/diary');
+        await savePhotos(entry.id, entry.trip_id);
+        goBack({ pathname: '/trips', params: { view: 'diary' } });
         router.push({ pathname: '/entry/[id]', params: { id: entry.id } });
       }
     } catch (cause) {
@@ -74,7 +111,7 @@ export default function EntryFormScreen() {
           setSaving(true);
           try {
             await entryActions.remove(existing.id);
-            router.dismissTo('/diary'); // the entry is gone, so return to the diary
+            router.dismissTo({ pathname: '/trips', params: { view: 'diary' } }); // the entry is gone, so return to the diary
           } catch (cause) {
             setSaveError(errorMessage(cause));
             setSaving(false);
@@ -95,26 +132,86 @@ export default function EntryFormScreen() {
       </View>
       <TextField label="Title" value={title} onChangeText={setTitle} placeholder="The best sunset so far" error={errors.title} maxLength={150} />
       <DateField label="Date" value={date} onChange={setDate} error={errors.date} />
+      <PlaceField value={place} onChange={setPlace} near={near} />
       <TextField label="Your story" value={content} onChangeText={setContent} placeholder="What happened today? What do you want to remember?" multiline maxLength={50000} />
       <View style={styles.group}>
         <ThemedText type="smallBold">Who can read it</ThemedText>
         <ChipGroup label="Who can read it" options={VISIBILITY_OPTIONS} value={visibility} onChange={setVisibility} />
         <ThemedText type="small" themeColor="textSecondary">
-          {visibility === 'trip'
-            ? (chosenTrip && chosenTrip.role === 'owner' ? 'Everyone you invite to this trip can read it.' : 'Everyone in this trip can read it.')
-            : 'Only you can read this entry.'}
+          {visibility === 'public'
+            ? 'Everyone in this trip can read it, and so can people you send a share link that shows the diary.'
+            : visibility === 'trip'
+              ? (chosenTrip && chosenTrip.role === 'owner' ? 'Everyone you invite to this trip can read it.' : 'Everyone in this trip can read it.')
+              : 'Only you can read this entry.'}
         </ThemedText>
+        {visibility === 'public' ? (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: inFeed }}
+            onPress={() => setInFeed(!inFeed)}
+            style={({ pressed }) => [styles.feed, { borderColor: inFeed ? theme.primary : theme.border, backgroundColor: inFeed ? theme.accent : 'transparent' }, pressed && { opacity: 0.8 }]}>
+            <View style={[styles.box, { borderColor: inFeed ? theme.primary : theme.border, backgroundColor: inFeed ? theme.primary : 'transparent' }]}>
+              {inFeed ? <AppIcon name="check" color={theme.onPrimary} size={14} /> : null}
+            </View>
+            <View style={styles.flexFill}>
+              <ThemedText type="smallBold">Post to the Wanderly feed</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Every Wanderly traveler can read it and see its photos, with your name and profile photo. Your trip and email stay hidden.
+              </ThemedText>
+              {inFeed && !profile?.full_name && !profile?.username ? (
+                <ThemedText type="small" themeColor="primary">Add a name on your Profile, or it shows as “Wanderly traveler”.</ThemedText>
+              ) : null}
+            </View>
+          </Pressable>
+        ) : null}
       </View>
-      <View style={[styles.photos, { borderColor: theme.border }]}>
-        <AppIcon name="photo" color={theme.textSecondary} size={28} />
-        <ThemedText type="small" themeColor="textSecondary">Adding photos is coming soon.</ThemedText>
+      <View style={styles.group}>
+        <ThemedText type="smallBold">Photos {photoCount ? `· ${photoCount} of 10` : ''}</ThemedText>
+        {photoCount > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+            {keptPhotos.map((photo) => (
+              <Thumb key={photo.id} uri={photo.url} onRemove={() => setRemoved((ids) => [...ids, photo.id])} />
+            ))}
+            {added.map((photo, index) => (
+              <Thumb key={`${photo.uri}-${index}`} uri={photo.uri} onRemove={() => setAdded((list) => list.filter((_, i) => i !== index))} />
+            ))}
+          </ScrollView>
+        ) : null}
+        {photoCount < 10 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void choosePhotos()}
+            style={({ pressed }) => [styles.photos, { borderColor: theme.border }, pressed && { opacity: 0.7 }]}>
+            <AppIcon name="photo" color={theme.primary} size={28} />
+            <ThemedText type="smallBold" themeColor="primary">{photoCount ? 'Add more photos' : 'Add photos'}</ThemedText>
+          </Pressable>
+        ) : null}
       </View>
       {isEdit ? <ActionButton secondary label="Delete entry" onPress={confirmDelete} disabled={saving} /> : null}
     </FormSheet>
   );
 }
 
+/** A photo in the form with a button to take it out. */
+function Thumb({ uri, onRemove }: { uri: string | null; onRemove: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.thumb, { backgroundColor: theme.backgroundElement }]}>
+      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+      <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" onPress={onRemove} hitSlop={8} style={[styles.remove, { backgroundColor: theme.bar }]}>
+        <AppIcon name="close" color={theme.text} size={14} />
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  feed: { flexDirection: 'row', gap: Spacing.three, borderWidth: 1, borderRadius: Radius.small, padding: Spacing.three },
+  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  flexFill: { flex: 1, gap: Spacing.one },
+  strip: { gap: Spacing.two },
+  thumb: { width: 96, height: 96, borderRadius: Radius.small, overflow: 'hidden' },
+  remove: { position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   group: { gap: Spacing.two },
   photos: { borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius.card, padding: Spacing.four, alignItems: 'center', gap: Spacing.two },
 });

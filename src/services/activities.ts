@@ -1,3 +1,4 @@
+import type { Place } from '@/services/places';
 import { apiRequest } from '@/lib/api';
 import type { TripActivity } from '@/types/models';
 
@@ -13,6 +14,8 @@ export type ActivityInput = {
   cost?: number | null;
   /** Optional icon id from `PLAN_CATEGORIES[].icons`; null shows the section icon. */
   icon?: string | null;
+  /** A pinned place; null removes it. */
+  place?: Place | null;
 };
 export type CreateActivity = ActivityInput & { trip_id: string };
 

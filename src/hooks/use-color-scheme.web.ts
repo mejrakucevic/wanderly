@@ -1,22 +1,4 @@
-import { useSyncExternalStore } from 'react';
-import { useColorScheme as useRNColorScheme } from 'react-native';
-
-// Keep the server and first client render identical, then follow the device theme.
-const subscribe = () => () => {};
-const getClientSnapshot = () => true;
-const getServerSnapshot = () => false;
-
-/**
- * To support static rendering, this value needs to be re-calculated on the client side for web
- */
+/** Wanderly always uses its dark look, whatever the device setting (native pickers and maps follow it). */
 export function useColorScheme() {
-  const hasHydrated = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
-
-  const colorScheme = useRNColorScheme();
-
-  if (hasHydrated) {
-    return colorScheme;
-  }
-
-  return 'light';
+  return 'dark' as const;
 }

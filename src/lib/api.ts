@@ -1,6 +1,31 @@
+import Constants from 'expo-constants';
+
 import { getSupabase } from '@/lib/supabase';
 
-const baseUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[\w-]+\.local)$/i;
+const IP_OR_LOCALHOST = /^(localhost|\d+\.\d+\.\d+\.\d+)$/;
+
+/**
+ * Where the Node API is. A deployed (public) EXPO_PUBLIC_API_URL is used as it is. During
+ * development the API runs on the same computer as the Expo dev server, so its host is taken from
+ * the dev server's address (`devHostUri`, e.g. "192.168.1.113:8081"): when the computer's Wi-Fi
+ * address changes, the app follows it without editing .env.local. The protocol and port still come
+ * from EXPO_PUBLIC_API_URL (default http and 3000). Tunnel addresses are not the computer, so they
+ * are ignored and EXPO_PUBLIC_API_URL is used.
+ */
+export function resolveApiUrl(configured: string | undefined, devHostUri: string | undefined) {
+  const url = configured?.trim().replace(/\/+$/, '') || undefined;
+  const parts = url ? /^(https?):\/\/([^/:?#]+)(?::(\d+))?/i.exec(url) : null;
+  if (url && (!parts || !LOCAL_HOST.test(parts[2]))) return url; // deployed API, or a value we can't read
+  const devHost = devHostUri?.split(':')[0];
+  if (!devHost || !IP_OR_LOCALHOST.test(devHost)) return url;
+  const port = parts ? parts[3] : '3000';
+  return `${parts?.[1] ?? 'http'}://${devHost}${port ? `:${port}` : ''}`;
+}
+
+/** The API address in use; shown in "can't reach the server" messages. */
+export const apiBaseUrl = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, Constants?.expoConfig?.hostUri);
+const baseUrl = apiBaseUrl;
 
 export class ApiRequestError extends Error {
   constructor(message: string, public status: number) { super(message); }
@@ -30,6 +55,21 @@ export async function apiRequest<T>(path: string, method = 'GET', body?: unknown
       const message = typeof result?.error === 'string' ? result.error : 'The API request failed.';
       throw new ApiRequestError(message, response.status);
     }
+    return result as T;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/** A request that needs no sign-in (public share-link pages). Never sends a token. */
+export async function publicRequest<T>(path: string): Promise<T> {
+  if (!baseUrl) throw new Error('Add EXPO_PUBLIC_API_URL to .env.local and reload the app.');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`${baseUrl}${path}`, { signal: controller.signal });
+    const result = await response.json();
+    if (!response.ok) throw new ApiRequestError(typeof result?.error === 'string' ? result.error : 'The API request failed.', response.status);
     return result as T;
   } finally {
     clearTimeout(timeout);

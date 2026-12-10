@@ -6,16 +6,15 @@ import { EntryCard } from '@/components/diary/entry-card';
 import { ActionButton } from '@/components/ui/action-button';
 import { ChipGroup } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
-import { IconButton } from '@/components/ui/icon-button';
-import { DataStatus } from '@/components/ui/data-status';
-import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
+import { Stagger } from '@/components/ui/stagger';
 import { Spacing } from '@/constants/theme';
 import { useTravelData } from '@/data/travel-store';
 import { formatDate } from '@/utils/format';
 
-export default function DiaryScreen() {
-  const { entries, trips, status, error, isLoading, reload } = useTravelData();
+/** Your diary entries by month, with a filter per trip (shown in the Trips tab). */
+export function DiaryList() {
+  const { entries, trips, error, isLoading } = useTravelData();
   const [tripFilter, setTripFilter] = useState('all');
 
   const tripTitles = new Map(trips.map((t) => [t.id, t.title]));
@@ -35,21 +34,14 @@ export default function DiaryScreen() {
   });
 
   const write = () => router.push('/entry-form');
-
   return (
-    <Screen
-      eyebrow="Travel diary"
-      title="Memories"
-      action={<IconButton icon="add" label="Write a new entry" variant="primary" onPress={write} />}
-      onRefresh={reload}
-      refreshing={status === 'loading' && !isLoading}>
-      <DataStatus isLoading={isLoading} error={error} onRetry={reload} />
+    <>
       {entries.length > 0 ? <ChipGroup label="Filter by trip" options={filterOptions} value={tripFilter} onChange={setTripFilter} /> : null}
 
       {[...months].map(([month, items]) => (
         <View key={month} style={styles.section}>
           <SectionHeader title={month} />
-          {items.map((entry) => <EntryCard key={entry.id} entry={entry} tripTitle={tripFilter === 'all' ? tripTitles.get(entry.trip_id) : undefined} />)}
+          {items.map((entry, index) => <Stagger key={entry.id} index={index}><EntryCard entry={entry} tripTitle={tripFilter === 'all' ? tripTitles.get(entry.trip_id) : undefined} /></Stagger>)}
         </View>
       ))}
 
@@ -61,7 +53,7 @@ export default function DiaryScreen() {
             : <ActionButton label="Plan a trip first" onPress={() => router.push('/trip-form')} />}
         </>
       ) : null}
-    </Screen>
+    </>
   );
 }
 

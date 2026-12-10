@@ -57,6 +57,11 @@ const icons = {
   shopping: { ios: 'bag', android: 'shopping_bag', web: 'shopping_bag' },
   // Sharing trips.
   people: { ios: 'person.2', android: 'group', web: 'group' },
+  passport: { ios: 'book.closed.fill', android: 'import_contacts', web: 'import_contacts' },
+  more: { ios: 'ellipsis', android: 'more_vert', web: 'more_vert' },
+  flag: { ios: 'flag', android: 'flag', web: 'flag' },
+  compass: { ios: 'safari', android: 'explore', web: 'explore' },
+  info: { ios: 'info.circle', android: 'info', web: 'info' },
   share: { ios: 'square.and.arrow.up', android: 'share', web: 'share' },
   link: { ios: 'link', android: 'link', web: 'link' },
   leave: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },

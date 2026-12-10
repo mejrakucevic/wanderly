@@ -1,8 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { EntryCard } from '@/components/diary/entry-card';
+import { BalancesCard } from '@/components/trips/balances-card';
+import { TripMap, type TripPin } from '@/components/trips/trip-map';
+import { PackingTab } from '@/components/trips/packing-tab';
 import { PeopleTab } from '@/components/trips/people-tab';
 import { ThemedText } from '@/components/themed-text';
 import { TripCover } from '@/components/trips/trip-cover';
@@ -17,17 +20,21 @@ import { Screen } from '@/components/ui/screen';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PLAN_CATEGORIES, planItemIcon, type PlanCategory } from '@/constants/plan';
 import { Spacing } from '@/constants/theme';
-import { useTravelData } from '@/data/travel-store';
+import { errorMessage, tripActions, useTravelData } from '@/data/travel-store';
+import { amountInTrip } from '@/services/expenses';
+import { asPlace } from '@/services/places';
+import { pickPhotos, removeTripPhoto, uploadTripPhoto } from '@/lib/trip-photos';
 import { memberName, useTripMembers } from '@/hooks/use-trip-members';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/providers/auth-provider';
 import type { Expense, Trip, TripActivity } from '@/types/models';
 import { daysBetween, formatDate, formatDateRange, formatMoney, tripCountdown } from '@/utils/format';
 
-type Tab = 'plan' | 'expenses' | 'diary' | 'people';
+type Tab = 'plan' | 'expenses' | 'packing' | 'diary' | 'people';
 const TABS = [
   { value: 'plan', label: 'Plan' },
   { value: 'expenses', label: 'Spent' },
+  { value: 'packing', label: 'Packing' },
   { value: 'diary', label: 'Diary' },
   { value: 'people', label: 'People' },
 ] as const;
@@ -57,10 +64,16 @@ export default function TripDetailScreen() {
   }
 
   const expenses = travel.expenses.filter((e) => e.trip_id === trip.id);
-  const spent = expenses.reduce((sum, e) => sum + e.amount, 0);
+  // What the trip cost, in its currency; paybacks between people don't count.
+  const spent = expenses.filter((e) => !e.is_settlement).reduce((sum, e) => sum + amountInTrip(e), 0);
   const activities = travel.activities.filter((a) => a.trip_id === trip.id);
   const planned = activities.reduce((sum, a) => sum + (a.cost ?? 0), 0);
   const days = daysBetween(trip.start_date, trip.end_date) + 1;
+  // Every pinned place of the trip: plan items and the diary entries I can read.
+  const pins: TripPin[] = [
+    ...activities.flatMap((a) => { const p = asPlace(a.place); return p ? [{ id: `a-${a.id}`, name: p.name, detail: a.title, lat: p.lat, lng: p.lng, kind: 'plan' as const }] : []; }),
+    ...travel.entries.filter((e) => e.trip_id === trip.id).flatMap((e) => { const p = asPlace(e.place); return p ? [{ id: `e-${e.id}`, name: p.name, detail: `Diary: ${e.title}`, lat: p.lat, lng: p.lng, kind: 'diary' as const }] : []; }),
+  ];
   // Viewers read the trip; the owner and editors change the plan and spending.
   const canEdit = trip.role !== 'viewer';
   const author = (userId: string) => (userId === myId ? undefined : `Shared by ${memberName(people.members.find((m) => m.user_id === userId))}`);
@@ -73,7 +86,9 @@ export default function TripDetailScreen() {
       action={trip.role === 'owner'
         ? <IconButton icon="edit" label="Edit trip" onPress={() => router.push({ pathname: '/trip-form', params: { id: trip.id } })} />
         : <RoleBadge label={ROLE_LABEL[trip.role]} />}>
-      <TripCover id={trip.id} destination={trip.destination} height={170} label={tripCountdown(trip)} />
+      <TripCover id={trip.id} destination={trip.destination} height={190} label={tripCountdown(trip)} coverPath={trip.cover_image_path} credit>
+        {trip.role === 'owner' ? <CoverButton tripId={trip.id} userId={myId} current={trip.cover_image_path} /> : null}
+      </TripCover>
 
       <View style={styles.facts}>
         <Fact icon="calendar" label={formatDateRange(trip.start_date, trip.end_date)} detail={`${days} day${days === 1 ? '' : 's'}`} />
@@ -84,8 +99,8 @@ export default function TripDetailScreen() {
       <BudgetCard trip={trip} planned={planned} spent={spent} />
 
       <SegmentedControl segments={TABS} value={tab} onChange={setTab} />
-      {tab === 'plan' ? <PlanTab activities={activities} trip={trip} canEdit={canEdit} /> : null}
-      {tab === 'expenses' ? <ExpensesTab expenses={expenses} trip={trip} canEdit={canEdit} /> : null}
+      {tab === 'plan' ? <PlanTab activities={activities} trip={trip} canEdit={canEdit} pins={pins} /> : null}
+      {tab === 'expenses' ? <ExpensesTab expenses={expenses} trip={trip} canEdit={canEdit} myId={myId} /> : null}
       {tab === 'diary' ? (
         <View style={styles.list}>
           <ActionButton label="Write a diary entry" onPress={() => router.push({ pathname: '/entry-form', params: { tripId: trip.id } })} />
@@ -93,8 +108,41 @@ export default function TripDetailScreen() {
             .map((entry) => <EntryCard key={entry.id} entry={entry} tripTitle={author(entry.user_id)} />)}
         </View>
       ) : null}
+      {tab === 'packing' ? <PackingTab trip={trip} myId={myId} members={people.members} /> : null}
       {tab === 'people' ? <PeopleTab trip={trip} myId={myId} {...people} /> : null}
     </Screen>
+  );
+}
+
+/** Owner only: choose a new cover photo; the old file is removed afterwards. */
+function CoverButton({ tripId, userId, current }: { tripId: string; userId: string; current: string | null }) {
+  const theme = useTheme();
+  const [busy, setBusy] = useState(false);
+  async function change() {
+    const [photo] = await pickPhotos();
+    if (!photo) return;
+    setBusy(true);
+    try {
+      const path = await uploadTripPhoto(tripId, userId, photo);
+      await tripActions.update(tripId, { cover_image_path: path });
+      if (current && current !== path) await removeTripPhoto(current);
+    } catch (cause) {
+      Alert.alert('Cover photo', errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={current ? 'Change cover photo' : 'Add a cover photo'}
+      accessibilityState={{ busy }}
+      disabled={busy}
+      onPress={() => void change()}
+      style={({ pressed }) => [styles.coverButton, { backgroundColor: theme.bar }, pressed && { opacity: 0.8 }]}>
+      {busy ? <ActivityIndicator color={theme.text} /> : <AppIcon name="photo" color={theme.text} size={18} />}
+      <ThemedText type="smallBold">{current ? 'Change photo' : 'Cover photo'}</ThemedText>
+    </Pressable>
   );
 }
 
@@ -137,7 +185,7 @@ function BudgetCard({ trip, planned, spent }: { trip: Trip; planned: number; spe
   );
 }
 
-function PlanTab({ trip, activities, canEdit }: { trip: Trip; activities: TripActivity[]; canEdit: boolean }) {
+function PlanTab({ trip, activities, canEdit, pins }: { trip: Trip; activities: TripActivity[]; canEdit: boolean; pins: TripPin[] }) {
   const theme = useTheme();
   const planned = activities.reduce((sum, a) => sum + (a.cost ?? 0), 0);
   const sorted = [...activities].sort((a, b) =>
@@ -145,6 +193,7 @@ function PlanTab({ trip, activities, canEdit }: { trip: Trip; activities: TripAc
 
   return (
     <View style={styles.list}>
+      {pins.length ? <TripMap pins={pins} /> : null}
       {planned > 0 ? (
         <ThemedText type="small" themeColor="textSecondary">
           Planned total: <ThemedText type="smallBold">{formatMoney(planned, trip.currency)}</ThemedText>
@@ -153,14 +202,20 @@ function PlanTab({ trip, activities, canEdit }: { trip: Trip; activities: TripAc
       {PLAN_CATEGORIES.map((category) => (
         <PlanSection key={category.id} trip={trip} category={category} canEdit={canEdit} items={sorted.filter((a) => a.category === category.id)} />
       ))}
-      <Card style={styles.soon}>
+      <Card
+        style={styles.soon}
+        accessibilityLabel={canEdit ? 'Plan with AI' : 'Ask the AI about this trip'}
+        onPress={() => router.push({ pathname: '/trip-ai', params: { tripId: trip.id, mode: canEdit ? 'plan' : 'ask' } })}>
         <AppIcon name="sparkles" color={theme.primary} />
         <View style={styles.flex}>
-          <ThemedText type="smallBold">AI travel assistant · coming soon</ThemedText>
+          <ThemedText type="smallBold">{canEdit ? 'Plan with AI' : 'Ask the AI'}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Tell it your dates and budget, and it will suggest the cheapest stays and transport and fill in your plan.
+            {canEdit
+              ? 'Get ideas for every day of the trip and add the ones you like, or ask anything about your trip.'
+              : 'Ask what is planned, what to pack or what to see.'}
           </ThemedText>
         </View>
+        <AppIcon name="chevron" color={theme.textSecondary} />
       </Card>
     </View>
   );
@@ -206,6 +261,7 @@ function PlanSection({ trip, category, items, canEdit }: { trip: Trip; category:
               <View style={styles.flex}>
                 <ThemedText>{item.title}</ThemedText>
                 <ThemedText type="small" themeColor="primary">{itemWhen(item)}</ThemedText>
+                {asPlace(item.place) ? <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>📍 {asPlace(item.place)?.name}</ThemedText> : null}
                 {item.description ? <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>{item.description}</ThemedText> : null}
               </View>
               {item.cost != null ? <ThemedText type="smallBold">{formatMoney(item.cost, trip.currency)}</ThemedText> : null}
@@ -223,10 +279,12 @@ function PlanSection({ trip, category, items, canEdit }: { trip: Trip; category:
   );
 }
 
-function ExpensesTab({ trip, expenses, canEdit }: { trip: Trip; expenses: Expense[]; canEdit: boolean }) {
+function ExpensesTab({ trip, expenses, canEdit, myId }: { trip: Trip; expenses: Expense[]; canEdit: boolean; myId: string }) {
   const theme = useTheme();
   const totals = new Map<string, number>();
-  expenses.forEach((e) => totals.set(e.category, (totals.get(e.category) ?? 0) + e.amount));
+  expenses.filter((e) => !e.is_settlement).forEach((e) => totals.set(e.category, (totals.get(e.category) ?? 0) + amountInTrip(e)));
+  // Reloads the balances whenever spending changes.
+  const version = expenses.map((e) => `${e.id}:${e.amount_in_base}`).join(',');
   const sorted = [...expenses].sort((a, b) => b.expense_date.localeCompare(a.expense_date));
 
   return (
@@ -235,6 +293,7 @@ function ExpensesTab({ trip, expenses, canEdit }: { trip: Trip; expenses: Expens
         Log what you spend on the go: coffee, taxis, souvenirs. Prices in your plan already count as planned, so you don’t need to add them here.
       </ThemedText>
       {canEdit ? <ActionButton label="Log spending" onPress={() => router.push({ pathname: '/expense-form', params: { tripId: trip.id } })} /> : null}
+      <BalancesCard trip={trip} myId={myId} version={version} />
       {totals.size > 0 ? (
         <View style={styles.categories}>
           {[...totals].sort((a, b) => b[1] - a[1]).map(([category, total]) => (
@@ -251,18 +310,23 @@ function ExpensesTab({ trip, expenses, canEdit }: { trip: Trip; expenses: Expens
             <Pressable
               key={expense.id}
               accessibilityRole="button"
-              accessibilityLabel={`${expense.title}, ${formatMoney(expense.amount, trip.currency)}`}
-              accessibilityHint={canEdit ? 'Opens this spending to edit or delete it' : undefined}
-              disabled={!canEdit}
+              accessibilityLabel={`${expense.title}, ${formatMoney(Number(expense.amount), expense.currency ?? trip.currency)}`}
+              accessibilityHint={canEdit && !expense.is_settlement ? 'Opens this spending to edit or delete it' : undefined}
+              disabled={!canEdit || expense.is_settlement}
               onPress={() => router.push({ pathname: '/expense-form', params: { id: expense.id } })}
               style={[styles.expense, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
               <View style={styles.flex}>
-                <ThemedText>{expense.title}</ThemedText>
+                <ThemedText>{expense.is_settlement ? '💸 Payback' : expense.title}</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary" style={styles.capitalize}>
-                  {expense.category} · {formatDate(expense.expense_date, { day: 'numeric', month: 'short' })}
+                  {expense.is_settlement ? 'between people' : expense.category} · {formatDate(expense.expense_date, { day: 'numeric', month: 'short' })}
                 </ThemedText>
               </View>
-              <ThemedText type="smallBold">{formatMoney(expense.amount, trip.currency)}</ThemedText>
+              <View style={styles.amounts}>
+                <ThemedText type="smallBold">{formatMoney(Number(expense.amount), expense.currency ?? trip.currency)}</ThemedText>
+                {expense.currency && expense.currency !== trip.currency ? (
+                  <ThemedText type="small" themeColor="textSecondary">≈ {formatMoney(amountInTrip(expense), trip.currency)}</ThemedText>
+                ) : null}
+              </View>
             </Pressable>
           ))}
         </Card>
@@ -274,11 +338,13 @@ function ExpensesTab({ trip, expenses, canEdit }: { trip: Trip; expenses: Expens
 }
 
 const styles = StyleSheet.create({
+  coverButton: { position: 'absolute', top: Spacing.two, right: Spacing.two, flexDirection: 'row', alignItems: 'center', gap: Spacing.one, borderRadius: 999, paddingHorizontal: Spacing.three, minHeight: 36, opacity: 0.92 },
   facts: { flexDirection: 'row', gap: Spacing.three },
   role: { borderRadius: 999, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
   fact: { flex: 1, borderRadius: 20, padding: Spacing.three, gap: Spacing.one },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   list: { gap: Spacing.three },
+  amounts: { alignItems: 'flex-end' },
   day: { gap: Spacing.two },
   activity: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two, minHeight: 52 },
   itemIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
+import { PlaceField } from '@/components/places/place-field';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { AppIcon } from '@/components/ui/app-icon';
@@ -15,6 +16,7 @@ import { activityActions, errorMessage, useTravelData } from '@/data/travel-stor
 import { useTheme } from '@/hooks/use-theme';
 import type { ActivityCategory, ActivityInput } from '@/services/activities';
 import { addDays, todayISO } from '@/utils/format';
+import { asPlace, middleOf, type Place } from '@/services/places';
 import { goBack } from '@/utils/navigation';
 
 const CATEGORY_OPTIONS = PLAN_CATEGORIES.map((c) => ({ value: c.id, label: c.title }));
@@ -45,6 +47,9 @@ export default function ActivityFormScreen() {
   const [cost, setCost] = useState(existing?.cost != null ? String(existing.cost) : '');
   const [notes, setNotes] = useState(existing?.description ?? '');
   const [icon, setIcon] = useState<string | null>(existing?.icon ?? null);
+  const [place, setPlace] = useState<Place | null>(asPlace(existing?.place));
+  // Rank places near the trip's other pins first.
+  const near = middleOf(activities.filter((a) => a.trip_id === trip?.id && a.id !== existing?.id).map((a) => asPlace(a.place)));
   const [errors, setErrors] = useState<{ title?: string; cost?: string }>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -81,6 +86,7 @@ export default function ActivityFormScreen() {
       cost: amount,
       description: notes.trim() || null,
       icon,
+      place,
     };
     setSaving(true);
     setSaveError(null);
@@ -171,6 +177,7 @@ export default function ActivityFormScreen() {
         error={errors.cost}
         hint="Optional · counts toward your trip budget"
       />
+      <PlaceField value={place} onChange={setPlace} near={near} />
       <TextField label="Notes" value={notes} onChangeText={setNotes} placeholder="Booking number, address, what to bring…" multiline maxLength={10000} hint="Optional" />
       {isEdit ? <ActionButton secondary label="Delete from plan" onPress={confirmDelete} disabled={saving} /> : null}
     </FormSheet>
