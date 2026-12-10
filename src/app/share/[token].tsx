@@ -16,6 +16,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { apiBaseUrl } from '@/lib/api';
 import { getPublicTrip, type PublicTrip } from '@/services/share-links';
 import { formatDate, formatDateRange } from '@/utils/format';
+import { imageSource } from '@/lib/image-source';
 
 /** "Follow my trip": what someone with a public link sees, without an account. */
 export default function PublicTripScreen() {
@@ -45,7 +46,7 @@ export default function PublicTripScreen() {
   return (
     <ScrollView style={{ backgroundColor: theme.background }} contentContainerStyle={styles.scroll}>
       <View style={[styles.hero, { backgroundColor: theme.passport, paddingTop: safe.top + Spacing.five }]}>
-        {cover ? <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null}
+        {cover ? <Image source={imageSource(cover)} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null}
         <View style={styles.shade} />
         <View style={styles.heroText}>
           <ThemedText style={styles.kicker}>FOLLOW THE TRIP</ThemedText>

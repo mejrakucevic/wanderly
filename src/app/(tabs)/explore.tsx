@@ -16,6 +16,7 @@ import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { getFeatured, getHolidays, type Destination } from '@/services/explore';
 import { formatDate } from '@/utils/format';
+import { imageSource } from '@/lib/image-source';
 
 /**
  * Discover places: featured destinations by theme (photos and text from Wikipedia), your wishlist
@@ -50,7 +51,7 @@ export default function ExploreScreen() {
             <Animated.View key={destination.title} entering={FadeInRight.delay(index * 70).duration(350)}>
               <Pressable accessibilityRole="button" accessibilityLabel={`${destination.name}, ${countryName(destination.country_code)}`} onPress={() => openPlace(destination)}>
                 <View style={[styles.hero, { backgroundColor: theme.backgroundElement }]}>
-                  {destination.image ? <Image source={{ uri: destination.image }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} /> : null}
+                  {destination.image ? <Image source={imageSource(destination.image)} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} /> : null}
                   <View style={styles.shade} />
                   <ThemedText style={styles.rank}>{index + 1}</ThemedText>
                   <View style={styles.heroText}>
@@ -89,7 +90,7 @@ export default function ExploreScreen() {
                 <Animated.View key={destination.title} entering={FadeInDown.delay(index * 60).duration(300)} style={styles.gridCell}>
                   <Pressable accessibilityRole="button" onPress={() => openPlace(destination)}>
                     <View style={[styles.tile, { backgroundColor: theme.backgroundElement }]}>
-                      {destination.image ? <Image source={{ uri: destination.image }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} /> : null}
+                      {destination.image ? <Image source={imageSource(destination.image)} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} /> : null}
                       <View style={styles.shade} />
                       <ThemedText style={styles.tileName} numberOfLines={2}>{destination.name}</ThemedText>
                     </View>

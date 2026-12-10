@@ -8,6 +8,7 @@ import { AppIcon } from '@/components/ui/app-icon';
 import { Radius, Spacing } from '@/constants/theme';
 import { useDefaultCover } from '@/lib/default-cover';
 import { useTripPhotoUrl } from '@/lib/trip-photos';
+import { imageSource } from '@/lib/image-source';
 
 // Covers for trips without a photo. Each trip keeps the same color.
 const COVERS = [
@@ -46,7 +47,7 @@ export function TripCover({ id, destination, height = 120, label, coverPath, chi
     <View accessible={false} style={[styles.cover, { height, backgroundColor: cover.background }]}>
       {url ? (
         <>
-          <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+          <Image source={imageSource(url)} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
           <View style={styles.shade} />
         </>
       ) : (
