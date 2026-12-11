@@ -10,7 +10,7 @@ import { ChipGroup } from '@/components/ui/chip';
 import { DateField, TimeField } from '@/components/ui/date-field';
 import { FormSheet } from '@/components/ui/form-sheet';
 import { TextField } from '@/components/ui/text-field';
-import { PLAN_CATEGORIES, planCategory } from '@/constants/plan';
+import { defaultPlanTitle, PLAN_CATEGORIES, planCategory } from '@/constants/plan';
 import { Radius, Spacing } from '@/constants/theme';
 import { activityActions, errorMessage, useTravelData } from '@/data/travel-store';
 import { useTheme } from '@/hooks/use-theme';
@@ -75,7 +75,6 @@ export default function ActivityFormScreen() {
   async function save() {
     if (!trip || saving || trip.role === 'viewer') return;
     const next: typeof errors = {};
-    if (!title.trim()) next.title = 'Give it a name.';
     const amount = cost.trim() === '' ? null : Number(cost.replace(',', '.'));
     if (amount !== null && (!Number.isFinite(amount) || amount < 0)) next.cost = 'Enter a positive number, or leave it empty.';
     setErrors(next);
@@ -83,7 +82,7 @@ export default function ActivityFormScreen() {
 
     const input: ActivityInput = {
       category,
-      title: title.trim(),
+      title: (title.trim() || defaultPlanTitle(category, icon, place?.name)).slice(0, 150),
       activity_date: date,
       end_date: hasEndDate ? endDate : null,
       start_time: time,
@@ -160,7 +159,15 @@ export default function ActivityFormScreen() {
           })}
         </View>
       </View>
-      <TextField label="Name" value={title} onChangeText={setTitle} placeholder={kind.titlePlaceholder} error={errors.title} maxLength={150} />
+      <TextField
+        label="Name"
+        value={title}
+        onChangeText={setTitle}
+        placeholder={kind.titlePlaceholder}
+        error={errors.title}
+        maxLength={150}
+        hint={`Optional · leave empty to call it “${defaultPlanTitle(category, icon, place?.name)}”`}
+      />
       <DateField
         label={kind.dateLabel}
         value={date}

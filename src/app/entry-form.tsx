@@ -100,7 +100,13 @@ export default function EntryFormScreen() {
         goBack({ pathname: '/entry/[id]', params: { id: existing.id } });
       } else {
         const entry = await entryActions.create(input);
-        await savePhotos(entry.id, entry.trip_id);
+        // The entry is saved now: a photo problem must not leave the form open (saving again would
+        // make a second entry), so it is reported and the photos can be added from the entry.
+        try {
+          await savePhotos(entry.id, entry.trip_id);
+        } catch (cause) {
+          Alert.alert('Entry saved, photos not added', `${errorMessage(cause)} Open the entry and tap edit to try the photos again.`);
+        }
         // A post written from the feed goes back to the feed, which shows it at the top.
         if (post === '1') { goBack({ pathname: '/friends' }); return; }
         goBack({ pathname: '/trips', params: { view: 'diary' } });

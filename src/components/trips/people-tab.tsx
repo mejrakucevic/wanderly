@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Share, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { ShareLinks } from '@/components/trips/share-links';
@@ -8,10 +9,8 @@ import { coverFor } from '@/components/trips/trip-cover';
 import { ActionButton } from '@/components/ui/action-button';
 import { AppIcon } from '@/components/ui/app-icon';
 import { Card } from '@/components/ui/card';
-import { Chip, ChipGroup } from '@/components/ui/chip';
 import { DataStatus } from '@/components/ui/data-status';
 import { IconButton } from '@/components/ui/icon-button';
-import { SectionHeader } from '@/components/ui/section-header';
 import { Radius, Spacing } from '@/constants/theme';
 import { errorMessage, memberActions } from '@/data/travel-store';
 import { memberName } from '@/hooks/use-trip-members';
@@ -21,10 +20,6 @@ import type { Trip, TripInvite, TripMember } from '@/types/models';
 import { formatDate } from '@/utils/format';
 import { inviteUrl } from '@/utils/invites';
 
-const ROLES = [
-  { value: 'editor', label: 'Can edit' },
-  { value: 'viewer', label: 'Can view' },
-] as const;
 const ROLE_LABEL = { owner: 'Owner', editor: 'Can edit', viewer: 'Can view' } as const;
 
 type Props = {
@@ -36,11 +31,35 @@ type Props = {
   reload: () => Promise<void>;
 };
 
-/** Who is in the trip, their roles, and (for the owner) invite links. */
+/**
+ * Who is in the trip, with one clear action: invite friends. The owner taps a person to change
+ * their role or remove them; open invite links and "follow my trip" links sit under
+ * "More sharing options".
+ */
 export function PeopleTab({ trip, myId, members, isLoading, error, reload }: Props) {
   const theme = useTheme();
   const isOwner = trip.role === 'owner';
   const [actionError, setActionError] = useState<string | null>(null);
+  const [invites, setInvites] = useState<TripInvite[]>([]);
+  const [inviting, setInviting] = useState(false);
+  const [more, setMore] = useState(false);
+
+  const loadInvites = useCallback(async () => {
+    if (!isOwner) return;
+    try {
+      setInvites(await membersApi.listInvites(trip.id));
+    } catch (cause) {
+      setActionError(errorMessage(cause));
+    }
+  }, [isOwner, trip.id]);
+  useEffect(() => {
+    if (!isOwner) return;
+    let active = true;
+    membersApi.listInvites(trip.id)
+      .then((rows) => { if (active) setInvites(rows); })
+      .catch((cause) => { if (active) setActionError(errorMessage(cause)); });
+    return () => { active = false; };
+  }, [isOwner, trip.id]);
 
   async function run(action: () => Promise<unknown>) {
     setActionError(null);
@@ -49,6 +68,40 @@ export function PeopleTab({ trip, myId, members, isLoading, error, reload }: Pro
     } catch (cause) {
       setActionError(errorMessage(cause));
     }
+  }
+
+  /** Asks what new people may do, then makes a group link (7 days) and opens the share sheet. */
+  function invite() {
+    const make = (role: 'editor' | 'viewer') => void run(async () => {
+      setInviting(true);
+      try {
+        const created = await membersApi.createInvite(trip.id, role, null);
+        await loadInvites();
+        if (created.token) {
+          await Share.share({ message: `Join my trip “${trip.title}” on Wanderly: ${inviteUrl(created.token)}` }).catch(() => undefined);
+        }
+      } finally {
+        setInviting(false);
+      }
+    });
+    Alert.alert('Invite friends', 'Send a link in any chat. Everyone who opens it in the next 7 days can join.', [
+      { text: 'They can plan with me', onPress: () => make('editor') },
+      { text: 'They can only look', onPress: () => make('viewer') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }
+
+  function manage(member: TripMember) {
+    const name = memberName(member);
+    const other = member.role === 'editor' ? 'viewer' : 'editor';
+    Alert.alert(name, `${ROLE_LABEL[member.role]} · ${member.email ?? 'Account deleted'}`, [
+      {
+        text: other === 'editor' ? 'Let them edit the plan' : 'Make view only',
+        onPress: () => void run(async () => { await membersApi.updateMemberRole(trip.id, member.user_id, other); await reload(); }),
+      },
+      { text: 'Remove from trip', style: 'destructive', onPress: () => confirmRemove(member) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   }
 
   function confirmRemove(member: TripMember) {
@@ -73,166 +126,120 @@ export function PeopleTab({ trip, myId, members, isLoading, error, reload }: Pro
     );
   }
 
+  const open = invites.filter((item) => item.max_uses === null || item.uses < item.max_uses);
+  const alone = members.length <= 1;
   return (
     <View style={styles.list}>
-      <SectionHeader title="Travellers" detail={isOwner ? 'Invite friends to plan the trip and keep a diary together.' : undefined} />
+      {isOwner ? (
+        <Animated.View entering={FadeInDown.duration(300)}>
+          <Card style={styles.inviteCard}>
+            <View style={[styles.inviteIcon, { backgroundColor: theme.accent }]}>
+              <AppIcon name="people" color={theme.primary} size={26} />
+            </View>
+            <ThemedText style={styles.title}>{alone ? 'Travelling with friends?' : 'Invite more friends'}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
+              Plan together, split costs and keep a diary of the trip.
+            </ThemedText>
+            <ActionButton label="Invite friends" loading={inviting} onPress={invite} />
+          </Card>
+        </Animated.View>
+      ) : null}
+
       <DataStatus isLoading={isLoading && members.length === 0} error={error} onRetry={() => void reload()} />
       {members.length > 0 ? (
-        <Card>
+        <Card style={styles.members}>
           {members.map((member, index) => {
             const cover = coverFor(member.user_id);
+            const canManage = isOwner && member.role !== 'owner';
             return (
-              <View key={member.user_id} style={[styles.member, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
-                <View style={styles.memberRow}>
+              <Animated.View key={member.user_id} entering={FadeInDown.delay(index * 50).duration(280)} layout={LinearTransition.duration(220)}>
+                <Pressable
+                  accessibilityRole={canManage ? 'button' : undefined}
+                  accessibilityLabel={`${memberName(member, myId)}, ${ROLE_LABEL[member.role]}`}
+                  accessibilityHint={canManage ? 'Change their role or remove them' : undefined}
+                  disabled={!canManage}
+                  onPress={() => manage(member)}
+                  style={({ pressed }) => [styles.memberRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }, pressed && { opacity: 0.7 }]}>
                   <View style={[styles.avatar, { backgroundColor: cover.background }]}>
                     <ThemedText style={[styles.initial, { color: cover.text }]}>{(member.email ?? '?')[0].toUpperCase()}</ThemedText>
                   </View>
                   <View style={styles.flex}>
                     <ThemedText style={styles.bold} numberOfLines={1}>{memberName(member, myId)}</ThemedText>
-                    <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>{member.email ?? 'Account deleted'}</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>{ROLE_LABEL[member.role]}</ThemedText>
                   </View>
-                  {isOwner && member.role !== 'owner'
-                    ? <IconButton icon="person-remove" label={`Remove ${memberName(member)}`} variant="danger" size={36} onPress={() => confirmRemove(member)} />
-                    : <RoleBadge label={ROLE_LABEL[member.role]} />}
-                </View>
-                {isOwner && member.role !== 'owner' ? (
-                  <ChipGroup label={`Role of ${memberName(member)}`} options={ROLES} value={member.role}
-                    onChange={(role) => void run(async () => { await membersApi.updateMemberRole(trip.id, member.user_id, role); await reload(); })} />
-                ) : null}
-              </View>
+                  {canManage ? <AppIcon name="more" color={theme.textSecondary} size={20} /> : null}
+                </Pressable>
+              </Animated.View>
             );
           })}
         </Card>
       ) : null}
       {actionError ? <ThemedText accessibilityRole="alert" themeColor="danger">{actionError}</ThemedText> : null}
-      {isOwner ? <><Invites trip={trip} /><ShareLinks trip={trip} /></> : (
-        <ActionButton secondary label="Leave this trip" onPress={() => confirmRemove({ user_id: myId, email: null, role: trip.role, joined_at: '' })} />
+
+      {isOwner ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: more }}
+            onPress={() => setMore((value) => !value)}
+            style={({ pressed }) => [styles.disclosure, pressed && { opacity: 0.7 }]}>
+            <ThemedText type="smallBold" themeColor="textSecondary">More sharing options</ThemedText>
+            <View style={{ transform: [{ rotate: more ? '-90deg' : '90deg' }] }}>
+              <AppIcon name="chevron" color={theme.textSecondary} size={16} />
+            </View>
+          </Pressable>
+          {more ? (
+            <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(150)} style={styles.list}>
+              <OpenInvites invites={open} onRevoke={(item) => void run(async () => { await membersApi.revokeInvite(trip.id, item.id); await loadInvites(); })} />
+              <ShareLinks trip={trip} />
+            </Animated.View>
+          ) : null}
+        </>
+      ) : (
+        <Pressable accessibilityRole="button" onPress={() => confirmRemove({ user_id: myId, email: null, role: trip.role, joined_at: '' })} style={styles.disclosure}>
+          <ThemedText type="smallBold" themeColor="danger">Leave this trip</ThemedText>
+        </Pressable>
       )}
     </View>
   );
 }
 
-function RoleBadge({ label }: { label: string }) {
+/** Invite links that still work, to revoke one that went to the wrong chat. */
+function OpenInvites({ invites, onRevoke }: { invites: TripInvite[]; onRevoke: (invite: TripInvite) => void }) {
   const theme = useTheme();
   return (
-    <View style={[styles.badge, { backgroundColor: theme.accent }]}>
-      <ThemedText type="smallBold" themeColor="primary">{label}</ThemedText>
-    </View>
-  );
-}
-
-/** Owner only: make an invite link and share it; see and revoke open links. */
-function Invites({ trip }: { trip: Trip }) {
-  const theme = useTheme();
-  const [role, setRole] = useState<'editor' | 'viewer'>('editor');
-  const [onePerson, setOnePerson] = useState(true);
-  const [created, setCreated] = useState<TripInvite | null>(null);
-  const [invites, setInvites] = useState<TripInvite[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setInvites(await membersApi.listInvites(trip.id));
-    } catch (cause) {
-      setError(errorMessage(cause));
-    }
-  }, [trip.id]);
-  useEffect(() => {
-    let active = true;
-    membersApi.listInvites(trip.id)
-      .then((rows) => { if (active) setInvites(rows); })
-      .catch((cause) => { if (active) setError(errorMessage(cause)); });
-    return () => { active = false; };
-  }, [trip.id]);
-
-  async function create() {
-    setBusy(true);
-    setError(null);
-    try {
-      const invite = await membersApi.createInvite(trip.id, role, onePerson ? 1 : null);
-      setCreated(invite);
-      await load();
-      if (invite.token) await share(invite.token);
-    } catch (cause) {
-      setError(errorMessage(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function share(token: string) {
-    try {
-      await Share.share({ message: `Join my trip “${trip.title}” on Wanderly: ${inviteUrl(token)}` });
-    } catch {
-      // Sharing was cancelled or isn't available; the link is still shown below.
-    }
-  }
-
-  async function revoke(invite: TripInvite) {
-    setError(null);
-    try {
-      await membersApi.revokeInvite(trip.id, invite.id);
-      if (created?.id === invite.id) setCreated(null);
-      await load();
-    } catch (cause) {
-      setError(errorMessage(cause));
-    }
-  }
-
-  const open = invites.filter((invite) => invite.max_uses === null || invite.uses < invite.max_uses);
-  return (
-    <View style={styles.list}>
-      <SectionHeader title="Invite links" detail="Anyone with the link can join after signing in. Links expire after 7 days." />
-      <Card>
-        <ChipGroup label="Role for new people" options={ROLES} value={role} onChange={setRole} />
-        <View style={styles.row}>
-          <Chip label={onePerson ? 'One person' : 'Group link'} selected={!onePerson} onPress={() => setOnePerson((value) => !value)} />
-          <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
-            {onePerson ? 'Works once. Tap for a link a whole group chat can use.' : 'Everyone with the link can join until it expires.'}
-          </ThemedText>
-        </View>
-        <ActionButton label="Create and share invite link" loading={busy} onPress={() => void create()} />
-        {created?.token ? (
-          <View style={[styles.link, { borderColor: theme.border, backgroundColor: theme.background }]}>
-            <ThemedText type="small" themeColor="textSecondary">Your link (shown only now):</ThemedText>
-            <ThemedText selectable type="small">{inviteUrl(created.token)}</ThemedText>
-            <ActionButton secondary label="Share again" onPress={() => void share(created.token!)} />
+    <Card style={styles.members}>
+      <ThemedText type="smallBold">Open invite links</ThemedText>
+      {invites.length === 0 ? <ThemedText type="small" themeColor="textSecondary">None right now. “Invite friends” makes one.</ThemedText> : null}
+      {invites.map((item) => (
+        <View key={item.id} style={styles.memberRow}>
+          <View style={[styles.avatar, { backgroundColor: theme.accent }]}>
+            <AppIcon name="link" color={theme.primary} size={18} />
           </View>
-        ) : null}
-        {error ? <ThemedText accessibilityRole="alert" themeColor="danger">{error}</ThemedText> : null}
-      </Card>
-      {open.length > 0 ? (
-        <Card>
-          {open.map((invite, index) => (
-            <View key={invite.id} style={[styles.memberRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, paddingTop: Spacing.two }]}>
-              <View style={[styles.avatar, { backgroundColor: theme.accent }]}>
-                <AppIcon name="link" color={theme.primary} size={18} />
-              </View>
-              <View style={styles.flex}>
-                <ThemedText style={styles.bold}>{ROLE_LABEL[invite.role]}</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {invite.max_uses === null ? `${invite.uses} joined` : `${invite.uses} of ${invite.max_uses} used`} · until {formatDate(invite.expires_at.slice(0, 10), { day: 'numeric', month: 'short' })}
-                </ThemedText>
-              </View>
-              <IconButton icon="trash" label="Revoke invite link" variant="danger" size={36} onPress={() => void revoke(invite)} />
-            </View>
-          ))}
-        </Card>
-      ) : null}
-    </View>
+          <View style={styles.flex}>
+            <ThemedText style={styles.bold}>{ROLE_LABEL[item.role]}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {item.max_uses === null ? `${item.uses} joined` : `${item.uses} of ${item.max_uses} used`} · until {formatDate(item.expires_at.slice(0, 10), { day: 'numeric', month: 'short' })}
+            </ThemedText>
+          </View>
+          <IconButton icon="trash" label="Revoke invite link" variant="danger" size={36} onPress={() => onRevoke(item)} />
+        </View>
+      ))}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   list: { gap: Spacing.three },
-  member: { gap: Spacing.two, paddingVertical: Spacing.two },
-  memberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  inviteCard: { alignItems: 'center', gap: Spacing.two, padding: Spacing.four },
+  inviteIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
+  center: { textAlign: 'center' },
+  members: { gap: Spacing.two },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56, paddingVertical: Spacing.one },
   avatar: { width: 40, height: 40, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
   initial: { fontWeight: '700' },
   bold: { fontWeight: '700' },
   flex: { flex: 1 },
-  badge: { borderRadius: Radius.pill, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.half },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  link: { borderWidth: 1, borderRadius: Radius.small, padding: Spacing.three, gap: Spacing.two },
+  disclosure: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.two, minHeight: 44 },
 });
