@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { EntryCard } from '@/components/diary/entry-card';
@@ -86,7 +87,7 @@ export default function TripDetailScreen() {
       action={trip.role === 'owner'
         ? <IconButton icon="edit" label="Edit trip" onPress={() => router.push({ pathname: '/trip-form', params: { id: trip.id } })} />
         : <RoleBadge label={ROLE_LABEL[trip.role]} />}>
-      <TripCover id={trip.id} destination={trip.destination} height={190} label={tripCountdown(trip)} coverPath={trip.cover_image_path} credit>
+      <TripCover id={trip.id} destination={trip.destination} height={190} label={tripCountdown(trip)} coverPath={trip.cover_image_path}>
         {trip.role === 'owner' ? <CoverButton tripId={trip.id} userId={myId} current={trip.cover_image_path} /> : null}
       </TripCover>
 
@@ -99,6 +100,8 @@ export default function TripDetailScreen() {
       <BudgetCard trip={trip} planned={planned} spent={spent} />
 
       <SegmentedControl segments={TABS} value={tab} onChange={setTab} />
+      {/* A short fade when switching tabs. */}
+      <Animated.View key={tab} entering={FadeIn.duration(220)} style={styles.list}>
       {tab === 'plan' ? <PlanTab activities={activities} trip={trip} canEdit={canEdit} pins={pins} /> : null}
       {tab === 'expenses' ? <ExpensesTab expenses={expenses} trip={trip} canEdit={canEdit} myId={myId} /> : null}
       {tab === 'diary' ? (
@@ -110,6 +113,7 @@ export default function TripDetailScreen() {
       ) : null}
       {tab === 'packing' ? <PackingTab trip={trip} myId={myId} members={people.members} /> : null}
       {tab === 'people' ? <PeopleTab trip={trip} myId={myId} {...people} /> : null}
+      </Animated.View>
     </Screen>
   );
 }
@@ -353,7 +357,7 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
   emptySection: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 16, padding: Spacing.three, alignItems: 'center' },
   flex: { flex: 1 },
-  soon: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderStyle: 'dashed' },
+  soon: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   categories: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   category: { borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, minWidth: 96 },
   capitalize: { textTransform: 'capitalize' },

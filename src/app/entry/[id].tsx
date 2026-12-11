@@ -1,16 +1,18 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trips/trip-card';
+import { ActionButton } from '@/components/ui/action-button';
 import { AppIcon } from '@/components/ui/app-icon';
 import { DataStatus } from '@/components/ui/data-status';
 import { EmptyState } from '@/components/ui/empty-state';
 import { IconButton } from '@/components/ui/icon-button';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
-import { useTravelData } from '@/data/travel-store';
+import { entryActions, errorMessage, useTravelData } from '@/data/travel-store';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
 import { listPhotos } from '@/services/photos';
@@ -21,8 +23,10 @@ export default function EntryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { entries, trips, isLoading, error, reload } = useTravelData();
   const entry = entries.find((e) => e.id === id);
-  const trip = trips.find((t) => t.id === entry?.trip_id);
+  const entryTripId = entry?.trip_id; // outside the callback (React Compiler and `?.`)
+  const trip = trips.find((t) => t.id === entryTripId);
   const isMine = entry?.user_id === useAuth().session?.user.id;
+  const [posting, setPosting] = useState(false);
 
   if (!entry && (isLoading || error)) {
     return (
@@ -49,6 +53,32 @@ export default function EntryDetailScreen() {
       {isMine && entry.visibility === 'trip' ? <ThemedText type="small" themeColor="textSecondary">Everyone in the trip can read this entry.</ThemedText> : null}
       {isMine && entry.visibility === 'public' ? <ThemedText type="small" themeColor="textSecondary">Public: the trip and your share links that show the diary can read this entry.</ThemedText> : null}
       {entry.posted_at ? <ThemedText type="smallBold" themeColor="primary">🌍 In the Wanderly feed</ThemedText> : null}
+      {isMine && !entry.posted_at ? (
+        <ActionButton
+          secondary
+          label="Post to the Wanderly feed"
+          loading={posting}
+          onPress={() => Alert.alert(
+            'Post to the Wanderly feed?',
+            'Every Wanderly traveler can read this entry and see its photos, with your name and profile photo. Your trip and email stay hidden. You can take it off the feed any time by editing the entry.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Post', onPress: async () => {
+                  setPosting(true);
+                  try {
+                    await entryActions.update(entry.id, { visibility: 'public', in_feed: true });
+                  } catch (cause) {
+                    Alert.alert('Post', errorMessage(cause));
+                  } finally {
+                    setPosting(false);
+                  }
+                },
+              },
+            ],
+          )}
+        />
+      ) : null}
       <EntryPhotos entryId={entry.id} version={entry.updated_at} canAdd={isMine} />
       {entry.content
         ? <ThemedText selectable style={styles.body}>{entry.content}</ThemedText>

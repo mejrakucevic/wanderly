@@ -28,7 +28,9 @@ export default function TripAiScreen() {
   const { trips } = useTravelData();
   const trip = trips.find((t) => t.id === tripId);
   const canEdit = Boolean(trip && trip.role !== 'viewer');
-  const [mode, setMode] = useState<Mode>(initialMode === 'ask' || !canEdit ? 'ask' : 'plan');
+  // The trip may still be loading, so the role decides the mode at render time.
+  const [chosen, setMode] = useState<Mode | null>(initialMode === 'ask' || initialMode === 'plan' ? initialMode : null);
+  const mode: Mode = canEdit ? chosen ?? 'plan' : 'ask';
 
   if (!trip) {
     return (

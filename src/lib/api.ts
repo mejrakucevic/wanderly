@@ -31,14 +31,15 @@ export class ApiRequestError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 
-export async function apiRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+/** `timeoutMs`: how long to wait for the API (AI answers can take up to a minute). */
+export async function apiRequest<T>(path: string, method = 'GET', body?: unknown, { timeoutMs = 15000 } = {}): Promise<T> {
   if (!baseUrl) throw new Error('Add EXPO_PUBLIC_API_URL to .env.local and reload the app.');
   const { data, error } = await getSupabase().auth.getSession();
   if (error) throw error;
   if (!data.session) throw new ApiRequestError('Sign in to access your travel data.', 401);
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${baseUrl}${path}`, {
       method,

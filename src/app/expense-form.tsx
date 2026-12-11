@@ -32,13 +32,17 @@ export default function ExpenseFormScreen() {
   const { id, tripId } = useLocalSearchParams<{ id?: string; tripId?: string }>();
   const { trips, expenses } = useTravelData();
   const existing = expenses.find((e) => e.id === id);
-  const trip = trips.find((t) => t.id === (existing?.trip_id ?? tripId));
+  const existingCategory = existing?.category;
+  const existingSplit = existing?.split_type;
+  // Read optional values outside callbacks: the React Compiler turns `x?.id` inside them into `x.id`.
+  const tripOfExpense = existing?.trip_id ?? tripId;
+  const trip = trips.find((t) => t.id === tripOfExpense);
   const isEdit = Boolean(existing);
 
   const [title, setTitle] = useState(existing?.title ?? '');
   const [amount, setAmount] = useState(existing ? String(existing.amount) : '');
   const [category, setCategory] = useState<ExpenseCategory>(
-    EXPENSE_CATEGORIES.find((c) => c === existing?.category) ?? 'food',
+    EXPENSE_CATEGORIES.find((c) => c === existingCategory) ?? 'food',
   );
   const [date, setDate] = useState(() => {
     if (existing) return existing.expense_date;
@@ -58,7 +62,7 @@ export default function ExpenseFormScreen() {
     return (existing.split_type as SplitKind) ?? 'equal';
   });
   const [chosen, setChosen] = useState<string[]>(existingShares.map((s) => s.user_id));
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(existingShares.map((s) => [s.user_id, String(existing?.split_type === 'percent' ? s.percent ?? '' : s.amount)])));
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(existingShares.map((s) => [s.user_id, String(existingSplit === 'percent' ? s.percent ?? '' : s.amount)])));
   const [currency, setCurrency] = useState(existing?.currency ?? trip?.currency ?? 'EUR');
   const [manualRate, setManualRate] = useState(existing?.fx_source === 'manual' && existing.fx_rate ? String(existing.fx_rate) : '');
   const tripCurrency = trip?.currency ?? 'EUR';

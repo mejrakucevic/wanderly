@@ -24,15 +24,19 @@ import { parseISODate, todayISO } from '@/utils/format';
 import { asPlace, middleOf, type Place } from '@/services/places';
 import { goBack } from '@/utils/navigation';
 
-const VISIBILITY_OPTIONS = [
-  { value: 'private', label: 'Only me' },
-  { value: 'trip', label: 'Trip members' },
-  { value: 'public', label: 'Public' },
-] as const;
+/** Who can read an entry. "feed" is a public entry that is also posted to the Wanderly feed. */
+type Audience = DiaryVisibility | 'feed';
+const AUDIENCES: { value: Audience; label: string; icon: 'lock' | 'people' | 'link' | 'globe'; detail: string }[] = [
+  { value: 'feed', label: 'Wanderly feed', icon: 'globe', detail: 'Every Wanderly traveler sees it in Friends → Feed, with your name and profile photo. Your trip and email stay hidden.' },
+  { value: 'trip', label: 'My trip', icon: 'people', detail: 'Everyone in this trip can read it.' },
+  { value: 'public', label: 'Share links', icon: 'link', detail: 'Everyone in this trip, and people you send a share link that shows the diary.' },
+  { value: 'private', label: 'Only me', icon: 'lock', detail: 'Only you can read this entry.' },
+];
 
 export default function EntryFormScreen() {
   const theme = useTheme();
-  const { id, tripId } = useLocalSearchParams<{ id?: string; tripId?: string }>();
+  // post=1 opens the form as a feed post (from Friends → Feed).
+  const { id, tripId, post } = useLocalSearchParams<{ id?: string; tripId?: string; post?: string }>();
   const { trips, entries, activities } = useTravelData();
   const existing = entries.find((e) => e.id === id);
   const isEdit = Boolean(existing);
@@ -42,18 +46,22 @@ export default function EntryFormScreen() {
   const [title, setTitle] = useState(existing?.title ?? '');
   const [content, setContent] = useState(existing?.content ?? '');
   const [date, setDate] = useState(existing?.entry_date ?? todayISO());
-  const [visibility, setVisibility] = useState<DiaryVisibility>(existing?.visibility === 'trip' || existing?.visibility === 'public' ? existing.visibility : 'private');
-  const chosenTrip = trips.find((t) => t.id === selectedTrip);
+  const [audience, setAudience] = useState<Audience>(
+    post === '1' || existing?.posted_at ? 'feed'
+      : existing?.visibility === 'trip' || existing?.visibility === 'public' ? existing.visibility : 'private');
+  const visibility: DiaryVisibility = audience === 'feed' ? 'public' : audience;
+  const isPost = audience === 'feed';
   const [errors, setErrors] = useState<{ title?: string; date?: string; trip?: string }>({});
   const [place, setPlace] = useState<Place | null>(asPlace(existing?.place));
-  const [inFeed, setInFeed] = useState(Boolean(existing?.posted_at));
   const { profile } = useProfile();
-  const near = middleOf([...activities.filter((a) => a.trip_id === selectedTrip).map((a) => asPlace(a.place)), ...entries.filter((e) => e.trip_id === selectedTrip && e.id !== existing?.id).map((e) => asPlace(e.place))]);
+  // Read optional values outside callbacks: the React Compiler turns `x?.id` inside them into `x.id`.
+  const existingId = existing?.id ?? null;
+  const near = middleOf([...activities.filter((a) => a.trip_id === selectedTrip).map((a) => asPlace(a.place)), ...entries.filter((e) => e.trip_id === selectedTrip && e.id !== existingId).map((e) => asPlace(e.place))]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const userId = useAuth().session?.user.id ?? '';
   // Photos: the ones already saved (minus those removed here) and new ones, uploaded on save.
-  const saved = useRequest(existing ? `photos-${existing.id}` : null, () => photosApi.listPhotos(existing!.id));
+  const saved = useRequest(existingId ? `photos-${existingId}` : null, () => photosApi.listPhotos(existingId ?? ''));
   const [removed, setRemoved] = useState<string[]>([]);
   const [added, setAdded] = useState<PickedPhoto[]>([]);
   const keptPhotos = (saved.data ?? []).filter((p) => !removed.includes(p.id));
@@ -82,7 +90,7 @@ export default function EntryFormScreen() {
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     // Only public entries can be in the feed; anything else takes the entry off it.
-    const input = { trip_id: selectedTrip, title: title.trim(), content: content.trim(), entry_date: date, visibility, place, in_feed: visibility === 'public' && inFeed };
+    const input = { trip_id: selectedTrip, title: title.trim(), content: content.trim(), entry_date: date, visibility, place, in_feed: isPost };
     setSaving(true);
     setSaveError(null);
     try {
@@ -92,7 +100,15 @@ export default function EntryFormScreen() {
         goBack({ pathname: '/entry/[id]', params: { id: existing.id } });
       } else {
         const entry = await entryActions.create(input);
-        await savePhotos(entry.id, entry.trip_id);
+        // The entry is saved now: a photo problem must not leave the form open (saving again would
+        // make a second entry), so it is reported and the photos can be added from the entry.
+        try {
+          await savePhotos(entry.id, entry.trip_id);
+        } catch (cause) {
+          Alert.alert('Entry saved, photos not added', `${errorMessage(cause)} Open the entry and tap edit to try the photos again.`);
+        }
+        // A post written from the feed goes back to the feed, which shows it at the top.
+        if (post === '1') { goBack({ pathname: '/friends' }); return; }
         goBack({ pathname: '/trips', params: { view: 'diary' } });
         router.push({ pathname: '/entry/[id]', params: { id: entry.id } });
       }
@@ -122,7 +138,7 @@ export default function EntryFormScreen() {
   }
 
   return (
-    <FormSheet title={isEdit ? 'Edit entry' : 'New entry'} onSave={save} saving={saving} error={saveError}>
+    <FormSheet title={isEdit ? 'Edit entry' : post === '1' ? 'New post' : 'New entry'} saveLabel={isPost && !existing?.posted_at ? 'Post' : 'Save'} onSave={save} saving={saving} error={saveError}>
       <View style={styles.group}>
         <ThemedText type="smallBold">Trip</ThemedText>
         {tripOptions.length > 0
@@ -135,34 +151,36 @@ export default function EntryFormScreen() {
       <PlaceField value={place} onChange={setPlace} near={near} />
       <TextField label="Your story" value={content} onChangeText={setContent} placeholder="What happened today? What do you want to remember?" multiline maxLength={50000} />
       <View style={styles.group}>
-        <ThemedText type="smallBold">Who can read it</ThemedText>
-        <ChipGroup label="Who can read it" options={VISIBILITY_OPTIONS} value={visibility} onChange={setVisibility} />
-        <ThemedText type="small" themeColor="textSecondary">
-          {visibility === 'public'
-            ? 'Everyone in this trip can read it, and so can people you send a share link that shows the diary.'
-            : visibility === 'trip'
-              ? (chosenTrip && chosenTrip.role === 'owner' ? 'Everyone you invite to this trip can read it.' : 'Everyone in this trip can read it.')
-              : 'Only you can read this entry.'}
-        </ThemedText>
-        {visibility === 'public' ? (
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: inFeed }}
-            onPress={() => setInFeed(!inFeed)}
-            style={({ pressed }) => [styles.feed, { borderColor: inFeed ? theme.primary : theme.border, backgroundColor: inFeed ? theme.accent : 'transparent' }, pressed && { opacity: 0.8 }]}>
-            <View style={[styles.box, { borderColor: inFeed ? theme.primary : theme.border, backgroundColor: inFeed ? theme.primary : 'transparent' }]}>
-              {inFeed ? <AppIcon name="check" color={theme.onPrimary} size={14} /> : null}
-            </View>
-            <View style={styles.flexFill}>
-              <ThemedText type="smallBold">Post to the Wanderly feed</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Every Wanderly traveler can read it and see its photos, with your name and profile photo. Your trip and email stay hidden.
-              </ThemedText>
-              {inFeed && !profile?.full_name && !profile?.username ? (
-                <ThemedText type="small" themeColor="primary">Add a name on your Profile, or it shows as “Wanderly traveler”.</ThemedText>
-              ) : null}
-            </View>
-          </Pressable>
+        <ThemedText type="smallBold">Who can see it</ThemedText>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Who can see it" style={styles.audiences}>
+          {AUDIENCES.map((option) => {
+            const selected = option.value === audience;
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="radio"
+                accessibilityState={{ selected, checked: selected }}
+                accessibilityLabel={`${option.label}. ${option.detail}`}
+                onPress={() => setAudience(option.value)}
+                style={({ pressed }) => [styles.audience, {
+                  borderColor: selected ? theme.primary : theme.border,
+                  backgroundColor: selected ? theme.accent : 'transparent',
+                }, pressed && { opacity: 0.8 }]}>
+                <AppIcon name={option.icon} color={selected ? theme.primary : theme.textSecondary} size={20} />
+                <View style={styles.flexFill}>
+                  <ThemedText type="smallBold" themeColor={selected ? 'primary' : 'text'}>{option.label}</ThemedText>
+                  {selected ? <ThemedText type="small" themeColor="textSecondary">{option.detail}</ThemedText> : null}
+                </View>
+                {selected ? <AppIcon name="check" color={theme.primary} size={18} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+        {isPost && !profile?.full_name && !profile?.username ? (
+          <ThemedText type="small" themeColor="primary">Add a name on your Profile, or your post shows as “Wanderly traveler”.</ThemedText>
+        ) : null}
+        {existing?.posted_at && !isPost ? (
+          <ThemedText type="small" themeColor="textSecondary">Saving takes this entry off the Wanderly feed.</ThemedText>
         ) : null}
       </View>
       <View style={styles.group}>
@@ -206,8 +224,8 @@ function Thumb({ uri, onRemove }: { uri: string | null; onRemove: () => void }) 
 }
 
 const styles = StyleSheet.create({
-  feed: { flexDirection: 'row', gap: Spacing.three, borderWidth: 1, borderRadius: Radius.small, padding: Spacing.three },
-  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  audiences: { gap: Spacing.two },
+  audience: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderWidth: 1, borderRadius: Radius.small, padding: Spacing.three, minHeight: 52 },
   flexFill: { flex: 1, gap: Spacing.one },
   strip: { gap: Spacing.two },
   thumb: { width: 96, height: 96, borderRadius: Radius.small, overflow: 'hidden' },

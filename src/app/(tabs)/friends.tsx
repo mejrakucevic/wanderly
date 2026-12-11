@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { TabScreen } from '@/components/navigation/tab-screen';
+import { TopBarButton } from '@/components/navigation/top-bar';
 import { FeedView } from '@/components/social/feed-view';
 import { PeopleView } from '@/components/social/people-view';
 import { ThemedText } from '@/components/themed-text';
@@ -42,6 +43,9 @@ export default function FriendsScreen() {
   return (
     <TabScreen
       title="Friends"
+      action={view === 'feed' && travel.trips.length > 0
+        ? <TopBarButton icon="edit" label="Write a post" onPress={() => router.push({ pathname: '/entry-form', params: { post: '1' } })} />
+        : undefined}
       onRefresh={reload}
       refreshing={isLoading && friends.length > 0}>
       <SegmentedControl segments={VIEWS} value={view} onChange={setView} />

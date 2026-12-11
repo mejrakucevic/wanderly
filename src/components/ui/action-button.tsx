@@ -1,6 +1,9 @@
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 
+import Animated from 'react-native-reanimated';
+
 import { ThemedText } from '@/components/themed-text';
+import { usePressScale } from '@/hooks/use-press-scale';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -15,8 +18,12 @@ type Props = {
 export function ActionButton({ label, onPress, loading = false, disabled = false, secondary = false }: Props) {
   const theme = useTheme();
   const unavailable = loading || disabled;
+  const press = usePressScale();
   return (
+    <Animated.View style={press.style}>
     <Pressable
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: unavailable, busy: loading }}
@@ -30,6 +37,7 @@ export function ActionButton({ label, onPress, loading = false, disabled = false
       {loading ? <ActivityIndicator color={secondary ? theme.primary : theme.onPrimary} /> : null}
       <ThemedText themeColor={secondary ? 'primary' : 'onPrimary'} style={styles.label}>{label}</ThemedText>
     </Pressable>
+    </Animated.View>
   );
 }
 

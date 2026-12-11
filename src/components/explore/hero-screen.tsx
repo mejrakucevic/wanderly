@@ -9,6 +9,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { goBack } from '@/utils/navigation';
+import { imageSource } from '@/lib/image-source';
 
 /** Detail page with a big photo on top (or a purple band without one), a back button and the content below. */
 export function HeroScreen({ image, kicker, title, subtitle, children }: PropsWithChildren<{
@@ -25,7 +26,7 @@ export function HeroScreen({ image, kicker, title, subtitle, children }: PropsWi
         <View style={[styles.hero, { backgroundColor: theme.passport, paddingTop: safe.top + 60 }]}>
           {image ? (
             <Animated.View entering={FadeIn.duration(400)} style={StyleSheet.absoluteFill}>
-              <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} accessibilityIgnoresInvertColors />
+              <Image source={imageSource(image)} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} accessibilityIgnoresInvertColors />
             </Animated.View>
           ) : null}
           <View style={styles.shade} />
