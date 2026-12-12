@@ -26,6 +26,16 @@ export function addDays(iso: string, days: number): string {
   return toISODate(date);
 }
 
+/** The same day `months` later, or that month's last day when it is shorter (31 Jan → 28 Feb). */
+export function addMonths(iso: string, months: number): string {
+  const date = parseISODate(iso) ?? new Date();
+  const day = date.getDate();
+  date.setDate(1);
+  date.setMonth(date.getMonth() + months);
+  date.setDate(Math.min(day, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()));
+  return toISODate(date);
+}
+
 /** Whole days from `from` to `to` (positive when `to` is later). */
 export function daysBetween(from: string, to: string): number {
   const a = parseISODate(from);

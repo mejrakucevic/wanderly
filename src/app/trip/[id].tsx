@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-nat
 
 import { EntryCard } from '@/components/diary/entry-card';
 import { BalancesCard } from '@/components/trips/balances-card';
+import { CapsuleCard } from '@/components/trips/capsule-card';
 import { TripMap, type TripPin } from '@/components/trips/trip-map';
 import { PackingTab } from '@/components/trips/packing-tab';
 import { PeopleTab } from '@/components/trips/people-tab';
@@ -29,7 +30,7 @@ import { memberName, useTripMembers } from '@/hooks/use-trip-members';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/providers/auth-provider';
 import type { Expense, Trip, TripActivity } from '@/types/models';
-import { daysBetween, formatDate, formatDateRange, formatMoney, tripCountdown } from '@/utils/format';
+import { daysBetween, formatDate, formatDateRange, formatMoney, tripCountdown, tripPhase } from '@/utils/format';
 
 type Tab = 'plan' | 'expenses' | 'packing' | 'diary' | 'people';
 const TABS = [
@@ -48,6 +49,7 @@ export default function TripDetailScreen() {
   const trip = travel.trips.find((t) => t.id === id);
   const myId = useAuth().session?.user.id ?? '';
   const people = useTripMembers(trip?.id);
+  const theme = useTheme();
 
   if (!trip && (travel.isLoading || travel.error)) {
     return (
@@ -91,6 +93,17 @@ export default function TripDetailScreen() {
         {trip.role === 'owner' ? <CoverButton tripId={trip.id} userId={myId} current={trip.cover_image_path} /> : null}
       </TripCover>
 
+      {tripPhase(trip) !== 'upcoming' ? (
+        <Card style={styles.soon} accessibilityLabel="Play the trip story" onPress={() => router.push({ pathname: '/story/[id]', params: { id: trip.id } })}>
+          <AppIcon name="movie" color={theme.gold} />
+          <View style={styles.flex}>
+            <ThemedText type="smallBold">{tripPhase(trip) === 'past' ? 'Relive this trip' : 'Your story so far'}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">Your route, best moments and a picture to share.</ThemedText>
+          </View>
+          <AppIcon name="chevron" color={theme.textSecondary} size={16} />
+        </Card>
+      ) : null}
+
       <View style={styles.facts}>
         <Fact icon="calendar" label={formatDateRange(trip.start_date, trip.end_date)} detail={`${days} day${days === 1 ? '' : 's'}`} />
         <Fact icon="wallet" label={formatMoney(trip.budget, trip.currency)} detail="Budget" />
@@ -107,6 +120,7 @@ export default function TripDetailScreen() {
       {tab === 'diary' ? (
         <View style={styles.list}>
           <ActionButton label="Write a diary entry" onPress={() => router.push({ pathname: '/entry-form', params: { tripId: trip.id } })} />
+          <CapsuleCard tripId={trip.id} />
           {travel.entries.filter((e) => e.trip_id === trip.id).sort((a, b) => b.entry_date.localeCompare(a.entry_date))
             .map((entry) => <EntryCard key={entry.id} entry={entry} tripTitle={author(entry.user_id)} />)}
         </View>

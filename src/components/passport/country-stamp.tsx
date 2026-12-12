@@ -23,7 +23,7 @@ function hash(code: string) {
 
 /**
  * A passport stamp for a country you have visited. `delay` lets a page of stamps be pressed on
- * one after another when the passport opens.
+ * one after another when the passport opens. Without `onPress` it is only a picture, not a button.
  */
 export function CountryStamp({ code, visitedAt, delay = 0, onPress }: {
   code: string;
@@ -44,8 +44,8 @@ export function CountryStamp({ code, visitedAt, delay = 0, onPress }: {
     100: { opacity: 1, transform: [{ scale: 1 }, { rotate: `${tilt}deg` }], easing: Easing.out(Easing.cubic) },
   }).duration(260).delay(delay);
 
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${name} stamp, ${date.toLowerCase()}`} onPress={onPress} style={styles.cell}>
+  const label = `${name} stamp, ${date.toLowerCase()}`;
+  const stamp = (
       <Animated.View entering={press} style={[styles.stamp, round ? styles.round : styles.square, { borderColor: ink, transform: [{ rotate: `${tilt}deg` }] }]}>
         <View style={[StyleSheet.absoluteFill, styles.inner, round ? styles.round : styles.squareInner, { borderColor: ink }]} />
         <ThemedText style={[styles.code, { color: ink }]}>{code}</ThemedText>
@@ -53,8 +53,10 @@ export function CountryStamp({ code, visitedAt, delay = 0, onPress }: {
         <ThemedText numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { color: ink }]}>{name.toUpperCase()}</ThemedText>
         <ThemedText numberOfLines={1} adjustsFontSizeToFit style={[styles.date, { color: ink }]}>{date}</ThemedText>
       </Animated.View>
-    </Pressable>
   );
+  return onPress
+    ? <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.cell}>{stamp}</Pressable>
+    : <View accessible accessibilityLabel={label} style={styles.cell}>{stamp}</View>;
 }
 
 const SIZE = 100;

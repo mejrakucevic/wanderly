@@ -44,7 +44,8 @@
           "photosPermission": "Wanderly uses your photos so you can choose a profile picture.",
           "cameraPermission": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

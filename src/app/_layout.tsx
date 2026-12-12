@@ -35,6 +35,8 @@ function RootNavigator() {
         <Stack.Screen name="entry/[id]" />
         <Stack.Screen name="countries" />
         <Stack.Screen name="trip-ai" />
+        <Stack.Screen name="capsules" />
+        <Stack.Screen name="story/[id]" options={{ animation: 'fade' }} />
         <Stack.Screen name="profile" />
         <Stack.Screen name="person/[id]" />
         <Stack.Screen name="explore/country/[code]" />
@@ -45,6 +47,7 @@ function RootNavigator() {
         <Stack.Screen name="expense-form" options={{ presentation: 'modal' }} />
         <Stack.Screen name="country-picker" options={{ presentation: 'modal' }} />
         <Stack.Screen name="activity-form" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="capsule-form" options={{ presentation: 'modal' }} />
         <Stack.Screen name="join-trip" options={{ presentation: 'modal' }} />
         <Stack.Screen name="search" options={{ presentation: 'modal' }} />
         <Stack.Screen name="city-search" options={{ presentation: 'modal' }} />
