@@ -54,7 +54,8 @@
     "test:auth": "node --test tests/auth.test.mjs",
     "test:api": "node --test tests/api.test.mjs",
     "test:invites": "node --test tests/invites.test.mjs",
-    "test:story": "node --test tests/story.test.mjs"
+    "test:story": "node --test tests/story.test.mjs",
+    "test:globe": "node --test tests/globe.test.mjs"
   },
   "private": true
 }

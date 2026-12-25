@@ -5,30 +5,52 @@ import Animated, { Easing, FadeIn, FadeInDown, FadeOut, FadeOutDown } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CountryMap } from '@/components/map/country-map';
+import { Globe } from '@/components/map/globe';
 import { CountrySheet } from '@/components/map/country-sheet';
 import { TopBar, TopBarButton } from '@/components/navigation/top-bar';
 import { ThemedText } from '@/components/themed-text';
 import { AppIcon } from '@/components/ui/app-icon';
 import { FloatingTabBarSpace, Radius, Spacing } from '@/constants/theme';
+import { hasOutline } from '@/constants/world';
 import { useTravelData } from '@/data/travel-store';
 import { useCurrentCountry } from '@/hooks/use-current-country';
 import { useTheme } from '@/hooks/use-theme';
 
 const TOP_BAR_HEIGHT = 110; // top bar plus the legend under it
 
-/** The world map: your countries in color. Tap a country to mark it or see your trips there. */
+/**
+ * Home: a globe with your countries in color. Tapping a country flies into it and the map takes
+ * over, with the country's panel; closing the panel (or tapping the sea) goes back out to the globe.
+ */
 export default function MapScreen() {
   const theme = useTheme();
   const safe = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const { countries, cities } = useTravelData();
   const [selected, setSelected] = useState<string | null>(null);
+  // 'globe' while out in space; 'map' once the globe has flown into a country.
+  const [mode, setMode] = useState<'globe' | 'map'>('globe');
+  const [diveTo, setDiveTo] = useState<string | null>(null);
+  // The map loads on the first dive and then stays, so later dives are instant.
+  const [hasMap, setHasMap] = useState(false);
+
+  function open(code: string | null) {
+    if (!code) return;
+    setSelected(code);
+    setHasMap(true);
+    if (mode === 'globe') setDiveTo(code);
+  }
+  function backToGlobe() {
+    setSelected(null);
+    setDiveTo(null);
+    setMode('globe');
+  }
   const current = useCurrentCountry();
   // After "where am I", open the country the phone is in as soon as it is known.
   const [locating, setLocating] = useState(false);
   if (locating && !current.isLocating && current.source === 'location') {
     setLocating(false);
-    if (current.countryCode) setSelected(current.countryCode);
+    if (current.countryCode) open(current.countryCode);
   }
 
   // Search opens the map with ?country=FR: select it once, then clear the parameter.
@@ -36,7 +58,7 @@ export default function MapScreen() {
   const [handled, setHandled] = useState<string | undefined>();
   if (requested !== handled) {
     setHandled(requested);
-    if (requested) setSelected(requested);
+    if (requested) open(requested);
   }
   useEffect(() => {
     if (requested) router.setParams({ country: undefined });
@@ -46,17 +68,35 @@ export default function MapScreen() {
   const wishlist = new Set(countries.filter((c) => c.status === 'wishlist').map((c) => c.country_code));
   const bottom = FloatingTabBarSpace + safe.bottom / 2;
   const sheetHeight = Math.min(440, height * 0.5) + bottom;
+  // The globe sits between the legend and the buttons at the bottom.
+  const globeTop = safe.top + TOP_BAR_HEIGHT;
+  const globeCenter = (globeTop + height - bottom - 80) / 2;
+  const dots = [...visited, ...wishlist].filter((code) => !hasOutline(code));
 
   return (
     <View style={[styles.page, { backgroundColor: theme.background }]}>
-      <CountryMap
+      {hasMap ? (
+        <CountryMap
+          visited={visited}
+          wishlist={wishlist}
+          selected={selected}
+          onSelect={(code) => (code ? setSelected(code) : backToGlobe())}
+          showsUserLocation={current.hasPermission}
+          cities={cities}
+          insets={{ top: safe.top + TOP_BAR_HEIGHT, bottom: selected ? sheetHeight : bottom }}
+        />
+      ) : null}
+      {/* Always there: hidden while the map is open, so it can zoom back out from the same country. */}
+      <Globe
+        width={width}
+        height={height}
+        centerY={globeCenter}
         visited={visited}
         wishlist={wishlist}
-        selected={selected}
-        onSelect={setSelected}
-        showsUserLocation={current.hasPermission}
-        cities={cities}
-        insets={{ top: safe.top + TOP_BAR_HEIGHT, bottom: selected ? sheetHeight : bottom }}
+        dots={dots}
+        diveTo={diveTo}
+        onSelect={open}
+        onDived={() => setMode('map')}
       />
 
       <View pointerEvents="box-none" style={[styles.top, { paddingTop: safe.top }]}>
@@ -73,12 +113,12 @@ export default function MapScreen() {
         </View>
       </View>
 
-      {selected ? (
+      {mode === 'map' && selected ? (
         // The panel reaches the bottom of the screen; its content stops above the floating tab bar.
         <Animated.View key={selected} entering={FadeInDown.duration(220).easing(Easing.out(Easing.quad))} exiting={FadeOutDown.duration(160)} style={styles.sheet}>
-          <CountrySheet code={selected} onClose={() => setSelected(null)} maxHeight={sheetHeight} bottomInset={bottom} />
+          <CountrySheet code={selected} onClose={backToGlobe} maxHeight={sheetHeight} bottomInset={bottom} />
         </Animated.View>
-      ) : (
+      ) : mode === 'globe' && !diveTo ? (
         <Animated.View entering={FadeIn.delay(150)} exiting={FadeOut.duration(150)} pointerEvents="box-none" style={[styles.controls, { bottom }]}>
           <Pressable
             accessibilityRole="button"
@@ -96,7 +136,7 @@ export default function MapScreen() {
             <AppIcon name="add" color={theme.onPrimary} size={30} />
           </Pressable>
         </Animated.View>
-      )}
+      ) : null}
     </View>
   );
 }

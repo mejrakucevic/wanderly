@@ -1,7 +1,8 @@
 import { DarkTheme, router, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useTheme } from '@/hooks/use-theme';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
@@ -69,6 +70,8 @@ export default function RootLayout() {
   const baseTheme = DarkTheme;
 
   return (
+    // Needed by the globe's drag, pinch and tap.
+    <GestureHandlerRootView style={StyleSheet.absoluteFill}>
     <AuthProvider>
       <ThemeProvider value={{ ...baseTheme, colors: {
         ...baseTheme.colors,
@@ -82,5 +85,6 @@ export default function RootLayout() {
         <RootNavigator />
       </ThemeProvider>
     </AuthProvider>
+    </GestureHandlerRootView>
   );
 }
