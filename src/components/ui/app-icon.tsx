@@ -18,6 +18,7 @@ const icons = {
   edit: { ios: 'pencil', android: 'edit', web: 'edit' },
   trash: { ios: 'trash', android: 'delete', web: 'delete' },
   photo: { ios: 'photo.on.rectangle', android: 'photo_library', web: 'photo_library' },
+  camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
   clock: { ios: 'clock', android: 'schedule', web: 'schedule' },
   sparkles: { ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' },
   check: { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' },

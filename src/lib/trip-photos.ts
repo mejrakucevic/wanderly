@@ -32,6 +32,23 @@ export async function pickPhotos({ multiple = false, square = false } = {}): Pro
     .map((asset) => ({ uri: asset.uri, base64: asset.base64 as string, mimeType: MIME[asset.mimeType ?? ''] ? (asset.mimeType as string) : 'image/jpeg' }));
 }
 
+/**
+ * Opens the camera for one photo; null when the user cancels. Asks for camera access the first
+ * time and explains what to do when it was turned off.
+ */
+export async function takePhoto(): Promise<PickedPhoto | null> {
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) {
+    throw new Error(permission.canAskAgain
+      ? 'Wanderly needs the camera to take a photo.'
+      : 'Camera access is off for Wanderly. Turn it on in your phone’s Settings to take photos.');
+  }
+  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.7, base64: true });
+  const asset = result.canceled ? null : result.assets[0];
+  if (!asset?.base64) return null;
+  return { uri: asset.uri, base64: asset.base64, mimeType: MIME[asset.mimeType ?? ''] ? (asset.mimeType as string) : 'image/jpeg' };
+}
+
 function base64ToBytes(base64: string) {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);

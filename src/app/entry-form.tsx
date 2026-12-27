@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { PlaceField } from '@/components/places/place-field';
 import { ThemedText } from '@/components/themed-text';
@@ -16,7 +16,7 @@ import { entryActions, errorMessage, useTravelData } from '@/data/travel-store';
 import { useProfile } from '@/data/profile-store';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
-import { pickPhotos, uploadTripPhoto, type PickedPhoto } from '@/lib/trip-photos';
+import { pickPhotos, takePhoto, uploadTripPhoto, type PickedPhoto } from '@/lib/trip-photos';
 import { useAuth } from '@/providers/auth-provider';
 import * as photosApi from '@/services/photos';
 import type { DiaryVisibility } from '@/types/models';
@@ -67,9 +67,15 @@ export default function EntryFormScreen() {
   const keptPhotos = (saved.data ?? []).filter((p) => !removed.includes(p.id));
   const photoCount = keptPhotos.length + added.length;
 
-  async function choosePhotos() {
-    const picked = await pickPhotos({ multiple: true });
-    setAdded((list) => [...list, ...picked].slice(0, Math.max(0, 10 - keptPhotos.length)));
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  async function choosePhotos(fromCamera: boolean) {
+    setPhotoError(null);
+    try {
+      const picked = fromCamera ? [await takePhoto()].filter((photo) => photo !== null) : await pickPhotos({ multiple: true });
+      setAdded((list) => [...list, ...picked].slice(0, Math.max(0, 10 - keptPhotos.length)));
+    } catch (cause) {
+      setPhotoError(cause instanceof Error ? cause.message : 'The photo could not be added.');
+    }
   }
 
   /** Removes photos taken out here, then uploads and adds the new ones. */
@@ -195,14 +201,27 @@ export default function EntryFormScreen() {
             ))}
           </ScrollView>
         ) : null}
+        {photoError ? <ThemedText accessibilityRole="alert" themeColor="danger">{photoError}</ThemedText> : null}
         {photoCount < 10 ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void choosePhotos()}
-            style={({ pressed }) => [styles.photos, { borderColor: theme.border }, pressed && { opacity: 0.7 }]}>
-            <AppIcon name="photo" color={theme.primary} size={28} />
-            <ThemedText type="smallBold" themeColor="primary">{photoCount ? 'Add more photos' : 'Add photos'}</ThemedText>
-          </Pressable>
+          <View style={styles.photoChoices}>
+            {/* The camera only on phones; a computer chooses files. */}
+            {Platform.OS !== 'web' ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void choosePhotos(true)}
+                style={({ pressed }) => [styles.photos, { borderColor: theme.border }, pressed && { opacity: 0.7 }]}>
+                <AppIcon name="camera" color={theme.primary} size={28} />
+                <ThemedText type="smallBold" themeColor="primary">Take a photo</ThemedText>
+              </Pressable>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void choosePhotos(false)}
+              style={({ pressed }) => [styles.photos, { borderColor: theme.border }, pressed && { opacity: 0.7 }]}>
+              <AppIcon name="photo" color={theme.primary} size={28} />
+              <ThemedText type="smallBold" themeColor="primary">{photoCount ? 'Choose more' : 'Choose photos'}</ThemedText>
+            </Pressable>
+          </View>
         ) : null}
       </View>
       {isEdit ? <ActionButton secondary label="Delete entry" onPress={confirmDelete} disabled={saving} /> : null}
@@ -231,5 +250,6 @@ const styles = StyleSheet.create({
   thumb: { width: 96, height: 96, borderRadius: Radius.small, overflow: 'hidden' },
   remove: { position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   group: { gap: Spacing.two },
-  photos: { borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius.card, padding: Spacing.four, alignItems: 'center', gap: Spacing.two },
+  photoChoices: { flexDirection: 'row', gap: Spacing.two },
+  photos: { flex: 1, borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius.card, padding: Spacing.three, alignItems: 'center', gap: Spacing.two },
 });

@@ -41,8 +41,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Wanderly uses your photos so you can choose a profile picture.",
-          "cameraPermission": false
+          "photosPermission": "Wanderly uses your photos for your profile picture, trip covers and diary entries.",
+          "cameraPermission": "Wanderly uses the camera so you can take photos for your diary entries."
         }
       ],
       "expo-sharing"
