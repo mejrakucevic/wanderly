@@ -16,11 +16,16 @@ export function searchPlaces(q: string, country?: string, near?: { latitude: num
   }
   return apiRequest<PlaceResult[]>(`/api/places/search?${params}`);
 }
+/** A country's biggest cities, biggest first, to pick from without typing. */
+export function biggestCities(country: string) {
+  return apiRequest<(PlaceResult & { population: number | null })[]>(`/api/places/cities?country=${encodeURIComponent(country)}`);
+}
 export function listCities() {
   return apiRequest<UserCity[]>('/api/cities');
 }
 export function addCity(place: PlaceResult, status: CountryStatus, visitedAt?: string | null) {
-  return apiRequest<UserCity>('/api/cities', 'POST', { ...place, status, ...(visitedAt ? { visited_at: visitedAt } : {}) });
+  const { place_id, name, country_code, region, latitude, longitude } = place;
+  return apiRequest<UserCity>('/api/cities', 'POST', { place_id, name, country_code, region, latitude, longitude, status, ...(visitedAt ? { visited_at: visitedAt } : {}) });
 }
 export function updateCity(id: string, input: { status?: CountryStatus; visited_at?: string | null }) {
   return apiRequest<UserCity>(`/api/cities/${encodeURIComponent(id)}`, 'PATCH', input);

@@ -10,7 +10,8 @@ import { countryFlag, countryName, countryPosition } from '@/constants/countries
 import { Radius, Spacing } from '@/constants/theme';
 import { cityActions, errorMessage, useTravelData } from '@/data/travel-store';
 import { useTheme } from '@/hooks/use-theme';
-import { searchPlaces, type PlaceResult } from '@/services/cities';
+import { useRequest } from '@/hooks/use-request';
+import { biggestCities, searchPlaces, type PlaceResult } from '@/services/cities';
 import type { CountryStatus } from '@/services/countries';
 import { goBack } from '@/utils/navigation';
 
@@ -19,7 +20,10 @@ const STATUSES = [
   { value: 'wishlist', label: 'Want to go' },
 ] as const;
 
-/** Find a city or town in a country and add it to your cities (?country=BA). */
+/**
+ * Add a city in a country (?country=BA): its biggest cities are listed right away; typing narrows
+ * the list and also searches smaller towns.
+ */
 export default function CitySearchScreen() {
   const theme = useTheme();
   const country = (useLocalSearchParams<{ country?: string }>().country ?? '').toUpperCase();
@@ -34,6 +38,7 @@ export default function CitySearchScreen() {
   const search = query.trim();
 
   const [submitted, setSubmitted] = useState<string | null>(null);
+  const biggest = useRequest(country ? `biggest-${country}` : null, () => biggestCities(country));
 
   // Searches shortly after typing stops, so every keystroke doesn't send a request. Enter searches
   // right away and may use the server's backup search when live search is down.
@@ -64,7 +69,10 @@ export default function CitySearchScreen() {
     }
   }
 
-  const shown = search.length < 2 ? [] : results;
+  // The country's own list first (filtered by what is typed), then other matches from the search.
+  const typed = search.toLocaleLowerCase();
+  const listed = (biggest.data ?? []).filter((city) => !typed || city.name.toLocaleLowerCase().includes(typed));
+  const shown = search.length < 2 ? listed : [...listed, ...results.filter((place) => !listed.some((city) => city.place_id === place.place_id))];
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.page, { backgroundColor: theme.background }]}>
@@ -83,7 +91,6 @@ export default function CitySearchScreen() {
             placeholderTextColor={theme.textSecondary}
             value={query}
             onChangeText={setQuery}
-            autoFocus
             autoCorrect={false}
             returnKeyType="search"
             onSubmitEditing={() => setSubmitted(search)}
@@ -100,10 +107,13 @@ export default function CitySearchScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={styles.list}
+        ListHeaderComponent={!search && listed.length ? <ThemedText type="smallBold" themeColor="textSecondary">BIGGEST CITIES</ThemedText> : undefined}
         ListEmptyComponent={
-          <ThemedText themeColor="textSecondary" style={styles.empty}>
-            {search.length < 2 ? 'Type at least two letters.' : searching ? 'Searching…' : `No city or town matches “${search}”.`}
-          </ThemedText>
+          biggest.isLoading && !search ? <ActivityIndicator color={theme.primary} style={styles.empty} accessibilityLabel="Loading cities" /> : (
+            <ThemedText themeColor="textSecondary" style={styles.empty}>
+              {search.length < 2 ? (biggest.error ? `${biggest.error} Type at least two letters.` : 'Type at least two letters.') : searching ? 'Searching…' : `No city or town matches “${search}”.`}
+            </ThemedText>
+          )
         }
         renderItem={({ item }) => {
           const isSaved = saved.has(item.place_id);
@@ -117,7 +127,7 @@ export default function CitySearchScreen() {
               <AppIcon name="pin" color={status === 'visited' ? theme.visited : theme.pinWishlist} size={22} />
               <View style={styles.flex}>
                 <ThemedText style={styles.name}>{item.name}</ThemedText>
-                {item.region ? <ThemedText type="small" themeColor="textSecondary">{item.region}</ThemedText> : null}
+                {detailOf(item) ? <ThemedText type="small" themeColor="textSecondary">{detailOf(item)}</ThemedText> : null}
               </View>
               {adding === item.place_id ? <ActivityIndicator color={theme.primary} /> : null}
               {isSaved ? <AppIcon name="check" color={theme.primary} size={22} /> : null}
@@ -128,6 +138,11 @@ export default function CitySearchScreen() {
       <ThemedText type="small" themeColor="textSecondary" style={styles.credit}>Places © OpenStreetMap contributors</ThemedText>
     </SafeAreaView>
   );
+}
+
+/** Region, or how many people live there ("275,524 people") for the country's own list. */
+function detailOf(place: PlaceResult & { population?: number | null }) {
+  return place.region ?? (place.population ? `${place.population.toLocaleString('en')} people` : null);
 }
 
 const styles = StyleSheet.create({
