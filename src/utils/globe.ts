@@ -149,6 +149,31 @@ export function shapeCenter(polygons: number[][][][]) {
   return { lon: (minLon + maxLon) / 2, lat: (minLat + maxLat) / 2 };
 }
 
+/** Angle between two points on the globe, in degrees. */
+export function angleBetween(lon1: number, lat1: number, lon2: number, lat2: number) {
+  const a = Math.sin(((lat2 - lat1) * RAD) / 2) ** 2 + Math.cos(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.sin(((lon2 - lon1) * RAD) / 2) ** 2;
+  return (2 * Math.asin(Math.min(1, Math.sqrt(a)))) / RAD;
+}
+
+/**
+ * How far a country reaches from `center`, in degrees, counting only the parts near it (France's
+ * mainland and Corsica, not French Guiana). At least 1.5°, so tiny countries are not zoomed in on
+ * endlessly.
+ */
+export function countryReach(polygons: number[][][][], center: { lon: number; lat: number }) {
+  let reach = 1.5;
+  for (const [outer] of polygons) {
+    if (!outer.some(([lon, lat]) => angleBetween(center.lon, center.lat, lon, lat) < 12)) continue;
+    for (const [lon, lat] of outer) reach = Math.max(reach, angleBetween(center.lon, center.lat, lon, lat));
+  }
+  return Math.min(reach, 70);
+}
+
+/** The globe radius that makes a country `reach` degrees wide fill `room` pixels from its middle. */
+export function radiusToFit(reach: number, room: number) {
+  return room / Math.sin(reach * RAD);
+}
+
 /** Stars for the sky behind the globe: the same ones every time. */
 export function starField(count: number, width: number, height: number) {
   let seed = 7;

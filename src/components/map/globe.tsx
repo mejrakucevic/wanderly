@@ -6,12 +6,10 @@ import Animated, {
   Easing,
   ReduceMotion,
   useAnimatedProps,
-  useAnimatedStyle,
   useFrameCallback,
   useReducedMotion,
   useSharedValue,
   withDecay,
-  withDelay,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
@@ -20,7 +18,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { countryPosition } from '@/constants/countries';
 import { countryAt, WORLD_SHAPES } from '@/constants/world';
 import { useTheme } from '@/hooks/use-theme';
-import { globeInvert, globePath, globePoint, graticule, nearestLon, prepareRings, shapeCenter, starField } from '@/utils/globe';
+import { countryReach, globeInvert, globePath, globePoint, graticule, nearestLon, prepareRings, radiusToFit, shapeCenter, starField } from '@/utils/globe';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -29,33 +27,37 @@ const VISITED = '#F2994A';
 const WISHLIST = '#F59AC6';
 const LAND = '#4A3566';
 const LINES = prepareRings(graticule());
-/** How far the globe grows when it dives into a country, before the map takes over. */
-const DIVE_SCALE = 7;
 const MIN_ZOOM = 0.75;
 const MAX_ZOOM = 2.4;
+/** Pinching can go this far into a country you are looking at. */
+const MAX_FOCUSED_ZOOM = 4;
 
 type Props = {
   width: number;
   height: number;
-  /** Middle of the globe, so it sits between the top bar and the tab bar. */
+  /** Middle of the globe while out in space, between the top bar and the buttons. */
   centerY: number;
+  /** The free part of the screen while a country is open: from below the top bar to the panel. */
+  focusArea: { top: number; bottom: number };
   visited: ReadonlySet<string>;
   wishlist: ReadonlySet<string>;
   /** Small countries without an outline, shown as dots when visited or wanted. */
   dots: string[];
-  /** The country to turn to and dive into, or null to stay out in space. */
-  diveTo: string | null;
+  /** Your cities, as small white (visited) or pink (wanted) dots. */
+  cities: { id: string; latitude: number; longitude: number; status: string }[];
+  /** The country to turn to and zoom into, or null to float out in space. */
+  focus: string | null;
   /** Called with the tapped country (null for the sea). */
   onSelect: (code: string | null) => void;
-  /** Called when the dive has finished and the map can take over. */
-  onDived: () => void;
 };
 
 /**
  * Wanderly's home: the Earth floating in space, your countries glowing on it. Drag to spin it,
- * pinch to zoom, tap a country to fly into it. It turns slowly by itself (not with Reduce Motion).
+ * pinch to zoom, tap a country to fly to it: the globe turns and zooms until the country fills the
+ * free space above its panel. It turns slowly by itself while nothing is open (not with Reduce
+ * Motion).
  */
-export function Globe({ width, height, centerY, visited, wishlist, dots, diveTo, onSelect, onDived }: Props) {
+export function Globe({ width, height, centerY, focusArea, visited, wishlist, dots, cities, focus, onSelect }: Props) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
   const cx = width / 2;
@@ -63,68 +65,78 @@ export function Globe({ width, height, centerY, visited, wishlist, dots, diveTo,
 
   const lon = useSharedValue(15);
   const lat = useSharedValue(25);
+  /** Pinch zoom. */
   const zoom = useSharedValue(1);
-  const dive = useSharedValue(1);
-  const opacity = useSharedValue(1);
+  /** Zoom into the open country. */
+  const fit = useSharedValue(1);
+  /** Where the middle of the globe is on screen. */
+  const cy = useSharedValue(centerY);
   const touching = useSharedValue(false);
   const pinchStart = useSharedValue(1);
   // Read by the spin on the UI thread, which keeps the values it started with.
   const still = useSharedValue(reduceMotion);
+  const maxZoom = useSharedValue(MAX_ZOOM);
 
-  // Grouped by color, so the whole Earth is four paths instead of one per country.
+  // Grouped by color, so the whole Earth is a few paths instead of one per country.
   const groups = (() => {
     const land: number[][][] = [];
     const been: number[][][] = [];
     const wanted: number[][][] = [];
+    const chosen: number[][][] = [];
     for (const shape of WORLD_SHAPES) {
       const target = shape.c && visited.has(shape.c) ? been : shape.c && wishlist.has(shape.c) ? wanted : land;
       for (const polygon of shape.p) target.push(...polygon);
+      if (shape.c && shape.c === focus) for (const polygon of shape.p) chosen.push(polygon[0]);
     }
-    return { land: prepareRings(land), been: prepareRings(been), wanted: prepareRings(wanted) };
+    return { land: prepareRings(land), been: prepareRings(been), wanted: prepareRings(wanted), chosen: prepareRings(chosen) };
   })();
   const pins = dots.flatMap((code) => {
     const position = countryPosition(code);
     return position ? [{ code, lon: position.longitude, lat: position.latitude, fill: visited.has(code) ? VISITED : WISHLIST }] : [];
   });
+  const cityPins = cities.map((city) => ({ lon: city.longitude, lat: city.latitude, visited: city.status === 'visited' }));
 
-  // A slow turn while nobody touches it.
+  // A slow turn while nothing is open and nobody touches it.
   useFrameCallback(({ timeSincePreviousFrame }) => {
     if (still.get() || touching.get()) return;
     lon.set(lon.get() - (timeSincePreviousFrame ?? 16) * 0.004);
   });
 
-  // Turn to the country, then grow into it while fading, so the map underneath takes over.
+  // Fly to the open country, or back out to the whole Earth.
   useEffect(() => {
-    still.set(reduceMotion || Boolean(diveTo));
-    if (!diveTo) {
-      dive.set(withTiming(1, { duration: reduceMotion ? 0 : 650, easing: Easing.out(Easing.cubic) }));
-      opacity.set(withTiming(1, { duration: reduceMotion ? 150 : 450 }));
+    still.set(reduceMotion || Boolean(focus));
+    const duration = reduceMotion ? 0 : 900;
+    const move = { duration, easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.Never };
+    if (!focus) {
+      maxZoom.set(MAX_ZOOM);
+      fit.set(withTiming(1, move));
+      zoom.set(withTiming(1, move));
+      cy.set(withTiming(centerY, move));
       return;
     }
-    const shape = WORLD_SHAPES.find((s) => s.c === diveTo);
-    const position = countryPosition(diveTo);
+    const shape = WORLD_SHAPES.find((s) => s.c === focus);
+    const position = countryPosition(focus);
     const center = (shape && shapeCenter(shape.p)) ?? (position ? { lon: position.longitude, lat: position.latitude } : null);
+    if (!center) return;
+    const reach = shape ? countryReach(shape.p, center) : 1.5;
+    const room = Math.min((focusArea.bottom - focusArea.top) / 2, width / 2) * 0.82;
     cancelAnimation(lon);
     cancelAnimation(lat);
-    const finish = () => onDived();
-    if (reduceMotion || !center) {
-      opacity.set(withTiming(0, { duration: 200 }, (done) => { if (done) scheduleOnRN(finish); }));
-      return;
-    }
-    const turn = { duration: 750, easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.Never };
-    lon.set(withTiming(nearestLon(lon.get(), center.lon), turn));
-    lat.set(withTiming(Math.max(-70, Math.min(70, center.lat)), turn));
-    zoom.set(withTiming(1, turn));
-    dive.set(withDelay(650, withTiming(DIVE_SCALE, { duration: 650, easing: Easing.in(Easing.cubic) })));
-    opacity.set(withDelay(900, withTiming(0, { duration: 420 }, (done) => { if (done) scheduleOnRN(finish); })));
-  }, [diveTo, reduceMotion, lon, lat, zoom, dive, opacity, still, onDived]);
+    maxZoom.set(MAX_FOCUSED_ZOOM);
+    lon.set(withTiming(nearestLon(lon.get(), center.lon), move));
+    lat.set(withTiming(Math.max(-80, Math.min(80, center.lat)), move));
+    zoom.set(withTiming(1, move));
+    fit.set(withTiming(Math.max(1, radiusToFit(reach, room) / baseRadius), move));
+    cy.set(withTiming((focusArea.top + focusArea.bottom) / 2, move));
+  }, [focus, reduceMotion, centerY, focusArea.top, focusArea.bottom, width, baseRadius, lon, lat, zoom, fit, cy, still, maxZoom]);
 
-  const select = (x: number, y: number, centerLon: number, centerLat: number, r: number) => {
-    const point = globeInvert(x, y, centerLon, centerLat, r, cx, centerY);
+  const select = (x: number, y: number, centerLon: number, centerLat: number, r: number, middleY: number) => {
+    const point = globeInvert(x, y, centerLon, centerLat, r, cx, middleY);
     if (!point) return onSelect(null);
-    // Small countries are a dot: a tap close to one counts.
-    const near = pins.find((pin) => Math.abs(pin.lat - point.lat) < 2.5 && Math.abs(pin.lon - point.lon) < 2.5);
-    onSelect(near?.code ?? countryAt(point.lat, point.lon));
+    // Small countries are a dot: a tap close to one counts (closer when zoomed in).
+    const near = 2.5 * Math.min(1, baseRadius / r * 2);
+    const pin = pins.find((p) => Math.abs(p.lat - point.lat) < near && Math.abs(p.lon - point.lon) < near);
+    onSelect(pin?.code ?? countryAt(point.lat, point.lon));
   };
 
   const pan = usePanGesture({
@@ -137,15 +149,15 @@ export function Globe({ width, height, centerY, visited, wishlist, dots, diveTo,
     },
     onUpdate: (event) => {
       'worklet';
-      const r = baseRadius * zoom.get();
+      const r = baseRadius * zoom.get() * fit.get();
       lon.set(lon.get() - (event.changeX / r) * 57.3);
-      lat.set(Math.max(-75, Math.min(75, lat.get() + (event.changeY / r) * 57.3)));
+      lat.set(Math.max(-80, Math.min(80, lat.get() + (event.changeY / r) * 57.3)));
     },
     onDeactivate: (event) => {
       'worklet';
-      const r = baseRadius * zoom.get();
+      const r = baseRadius * zoom.get() * fit.get();
       lon.set(withDecay({ velocity: (-event.velocityX / r) * 57.3, deceleration: 0.996 }));
-      lat.set(withDecay({ velocity: (event.velocityY / r) * 57.3, deceleration: 0.99, clamp: [-75, 75] }));
+      lat.set(withDecay({ velocity: (event.velocityY / r) * 57.3, deceleration: 0.99, clamp: [-80, 80] }));
     },
     onFinalize: () => {
       'worklet';
@@ -159,14 +171,14 @@ export function Globe({ width, height, centerY, visited, wishlist, dots, diveTo,
     },
     onUpdate: (event) => {
       'worklet';
-      zoom.set(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinchStart.get() * event.scale)));
+      zoom.set(Math.max(MIN_ZOOM, Math.min(maxZoom.get(), pinchStart.get() * event.scale)));
     },
   });
   const tap = useTapGesture({
     maxDistance: 10,
     onActivate: (event) => {
       'worklet';
-      scheduleOnRN(select, event.x, event.y, lon.get(), lat.get(), baseRadius * zoom.get());
+      scheduleOnRN(select, event.x, event.y, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cy.get());
     },
   });
   // Whichever starts first wins: a drag once the finger moves, or a tap when it lifts in place.
@@ -174,31 +186,44 @@ export function Globe({ width, height, centerY, visited, wishlist, dots, diveTo,
 
   // Every animated prop reads the shared values itself: Reanimated only redraws for values read
   // directly inside it, not through a helper.
-  const landProps = useAnimatedProps(() => ({ d: globePath(groups.land, lon.get(), lat.get(), baseRadius * zoom.get() * dive.get(), cx, centerY) }));
-  const beenProps = useAnimatedProps(() => ({ d: globePath(groups.been, lon.get(), lat.get(), baseRadius * zoom.get() * dive.get(), cx, centerY) }));
-  const wantedProps = useAnimatedProps(() => ({ d: globePath(groups.wanted, lon.get(), lat.get(), baseRadius * zoom.get() * dive.get(), cx, centerY) }));
-  const lineProps = useAnimatedProps(() => ({ d: globePath(LINES, lon.get(), lat.get(), baseRadius * zoom.get() * dive.get(), cx, centerY, false) }));
-  const dotsPath = (fill: string, centerLon: number, centerLat: number, scale: number) => {
+  const landProps = useAnimatedProps(() => ({ d: globePath(groups.land, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
+  const beenProps = useAnimatedProps(() => ({ d: globePath(groups.been, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
+  const wantedProps = useAnimatedProps(() => ({ d: globePath(groups.wanted, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
+  const chosenProps = useAnimatedProps(() => ({ d: globePath(groups.chosen, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
+  const lineProps = useAnimatedProps(() => ({ d: globePath(LINES, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get(), false) }));
+  const dotsPath = (kind: string, centerLon: number, centerLat: number, scale: number, middleY: number) => {
     'worklet';
     let d = '';
+    const r = baseRadius * scale;
+    const circle = (x: number, y: number, size: number) => `M${x - size} ${y}a${size} ${size} 0 1 0 ${size * 2} 0a${size} ${size} 0 1 0 ${-size * 2} 0`;
+    if (kind === 'city-visited' || kind === 'city-wanted') {
+      const size = Math.min(4, 1.2 + scale * 0.25);
+      for (const city of cityPins) {
+        if (city.visited !== (kind === 'city-visited')) continue;
+        const point = globePoint(city.lon, city.lat, centerLon, centerLat, r, cx, middleY);
+        if (point) d += circle(point.x, point.y, size);
+      }
+      return d;
+    }
     const size = 3.2 * Math.min(2, scale);
     for (const pin of pins) {
-      if (pin.fill !== fill) continue;
-      const point = globePoint(pin.lon, pin.lat, centerLon, centerLat, baseRadius * scale, cx, centerY);
-      if (point) d += `M${point.x - size} ${point.y}a${size} ${size} 0 1 0 ${size * 2} 0a${size} ${size} 0 1 0 ${-size * 2} 0`;
+      if (pin.fill !== kind) continue;
+      const point = globePoint(pin.lon, pin.lat, centerLon, centerLat, r, cx, middleY);
+      if (point) d += circle(point.x, point.y, size);
     }
     return d;
   };
-  const beenDots = useAnimatedProps(() => ({ d: dotsPath(VISITED, lon.get(), lat.get(), zoom.get() * dive.get()) }));
-  const wantedDots = useAnimatedProps(() => ({ d: dotsPath(WISHLIST, lon.get(), lat.get(), zoom.get() * dive.get()) }));
-  const sphereProps = useAnimatedProps(() => ({ r: baseRadius * zoom.get() * dive.get() }));
-  const glowProps = useAnimatedProps(() => ({ r: baseRadius * zoom.get() * dive.get() * 1.22 }));
-  const fade = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  const beenDots = useAnimatedProps(() => ({ d: dotsPath(VISITED, lon.get(), lat.get(), zoom.get() * fit.get(), cy.get()) }));
+  const wantedDots = useAnimatedProps(() => ({ d: dotsPath(WISHLIST, lon.get(), lat.get(), zoom.get() * fit.get(), cy.get()) }));
+  const cityDots = useAnimatedProps(() => ({ d: dotsPath('city-visited', lon.get(), lat.get(), zoom.get() * fit.get(), cy.get()) }));
+  const wantedCityDots = useAnimatedProps(() => ({ d: dotsPath('city-wanted', lon.get(), lat.get(), zoom.get() * fit.get(), cy.get()) }));
+  const sphereProps = useAnimatedProps(() => ({ r: baseRadius * zoom.get() * fit.get(), cy: cy.get() }));
+  const glowProps = useAnimatedProps(() => ({ r: baseRadius * zoom.get() * fit.get() * 1.22, cy: cy.get() }));
 
   const stars = starField(90, width, height);
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bar }, fade]} pointerEvents={diveTo ? 'none' : 'auto'}>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.bar }]}>
       <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
         {stars.map((star, index) => <Circle key={index} cx={star.x} cy={star.y} r={star.r} fill="#FFFFFF" opacity={star.o} />)}
       </Svg>
@@ -223,19 +248,22 @@ export function Globe({ width, height, centerY, visited, wishlist, dots, diveTo,
                 <Stop offset="1" stopColor="#000000" stopOpacity={0.6} />
               </RadialGradient>
             </Defs>
-            <AnimatedCircle cx={cx} cy={centerY} fill="url(#glow)" animatedProps={glowProps} />
-            <AnimatedCircle cx={cx} cy={centerY} fill="url(#ocean)" animatedProps={sphereProps} />
+            <AnimatedCircle cx={cx} fill="url(#glow)" animatedProps={glowProps} />
+            <AnimatedCircle cx={cx} fill="url(#ocean)" animatedProps={sphereProps} />
             <AnimatedPath fill="none" stroke="#FFFFFF" strokeOpacity={0.07} strokeWidth={0.8} animatedProps={lineProps} />
             <AnimatedPath fill={LAND} fillRule="evenodd" stroke={theme.bar} strokeWidth={0.6} animatedProps={landProps} />
             <AnimatedPath fill={WISHLIST} fillRule="evenodd" stroke={theme.bar} strokeWidth={0.6} animatedProps={wantedProps} />
             <AnimatedPath fill={VISITED} fillRule="evenodd" stroke={theme.bar} strokeWidth={0.6} animatedProps={beenProps} />
+            <AnimatedPath fill="none" stroke="#FFFFFF" strokeWidth={2} strokeLinejoin="round" animatedProps={chosenProps} />
             <AnimatedPath fill={WISHLIST} stroke={theme.bar} strokeWidth={1} animatedProps={wantedDots} />
             <AnimatedPath fill={VISITED} stroke={theme.bar} strokeWidth={1} animatedProps={beenDots} />
+            <AnimatedPath fill={WISHLIST} stroke={theme.bar} strokeWidth={1} animatedProps={wantedCityDots} />
+            <AnimatedPath fill="#FFFFFF" stroke={theme.bar} strokeWidth={1} animatedProps={cityDots} />
             {/* Light from the top left and night on the far edge make it round. */}
-            <AnimatedCircle cx={cx} cy={centerY} fill="url(#shade)" animatedProps={sphereProps} />
+            <AnimatedCircle cx={cx} fill="url(#shade)" animatedProps={sphereProps} />
           </Svg>
         </View>
       </GestureDetector>
-    </Animated.View>
+    </View>
   );
 }

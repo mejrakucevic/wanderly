@@ -40,3 +40,12 @@ test('the globe takes the short way round, and a country is centred on its bigge
   assert.deepEqual({ ...globe.shapeCenter(france) }, { lon: 1.5, lat: 47 });
   assert.equal(globe.shapeCenter([]), null);
 });
+
+test('zooming to a country: only its nearby parts count, and it fills the room', () => {
+  const france = [[[[-5, 43], [8, 43], [8, 51], [-5, 51]]], [[[-54, 2], [-51, 2], [-51, 5], [-54, 5]]]];
+  const reach = globe.countryReach(france, { lon: 1.5, lat: 47 });
+  assert.ok(reach > 6 && reach < 9, `mainland only, not French Guiana (${reach})`);
+  assert.equal(globe.countryReach([[[[14, 35.9], [14.1, 36]]]], { lon: 14.05, lat: 35.95 }), 1.5, 'tiny places get a minimum');
+  const r = globe.radiusToFit(reach, 150);
+  close(r * Math.sin((reach * Math.PI) / 180), 150);
+});
