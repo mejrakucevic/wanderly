@@ -45,7 +45,8 @@
           "cameraPermission": "Wanderly uses the camera so you can take photos for your diary entries."
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true,

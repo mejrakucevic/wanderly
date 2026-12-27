@@ -37,6 +37,7 @@ function RootNavigator() {
         <Stack.Screen name="countries" />
         <Stack.Screen name="trip-ai" />
         <Stack.Screen name="capsules" />
+        <Stack.Screen name="updates" />
         <Stack.Screen name="story/[id]" options={{ animation: 'fade' }} />
         <Stack.Screen name="profile" />
         <Stack.Screen name="person/[id]" />

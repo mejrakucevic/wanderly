@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { AppIcon } from '@/components/ui/app-icon';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { Radius, Spacing } from '@/constants/theme';
+import { useUpdates } from '@/data/updates-store';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Your profile photo (or initial); opens your profile. */
@@ -56,8 +57,30 @@ export function TopBar({ title, search = false, action, transparent = false }: {
         {search ? <SearchPill target={search === 'explore' ? 'explore' : 'map'} label={search === 'explore' ? 'Search countries to explore' : undefined} /> : null}
         {title ? <ThemedText accessibilityRole="header" numberOfLines={1} style={styles.title}>{title}</ThemedText> : null}
       </View>
-      {action ?? (search ? null : <View style={styles.spacer} />)}
+      <UpdatesBell />
+      {action}
     </View>
+  );
+}
+
+/** Friends' updates in your trips, with a dot when there is something new. */
+function UpdatesBell() {
+  const theme = useTheme();
+  const { unread } = useUpdates();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={unread ? `Updates, ${unread} new` : 'Updates'}
+      onPress={() => router.push('/updates')}
+      hitSlop={6}
+      style={({ pressed }) => [styles.round, { backgroundColor: theme.bar, borderColor: theme.border }, pressed && { opacity: 0.7 }]}>
+      <AppIcon name="bell" color={theme.text} size={22} />
+      {unread ? (
+        <View style={[styles.badge, { backgroundColor: theme.primary, borderColor: theme.bar }]}>
+          <ThemedText style={styles.badgeText}>{unread > 9 ? '9+' : unread}</ThemedText>
+        </View>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -82,7 +105,8 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   middle: { flex: 1, alignItems: 'center' },
   title: { fontSize: 24, lineHeight: 32, fontWeight: '700' },
-  spacer: { width: SIZE },
+  badge: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
+  badgeText: { color: '#FFFFFF', fontSize: 11, lineHeight: 14, fontWeight: '800' },
   search: {
     alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: SIZE,
     borderRadius: Radius.pill, borderWidth: 1, paddingHorizontal: Spacing.three,
