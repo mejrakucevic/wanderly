@@ -11,14 +11,22 @@ type Props = PropsWithChildren<{
   onPress?: () => void;
   /** Screen-reader summary for tappable cards. */
   accessibilityLabel?: string;
+  /**
+   * A boxed surface, for the few things that should stand out (a trip with its cover, a highlight).
+   * Without it a card is a flat section: no box, just a thin line above it.
+   */
+  raised?: boolean;
   style?: StyleProp<ViewStyle>;
 }>;
 
-/** The standard Wanderly surface: rounded, bordered, and tappable when `onPress` is set. */
-export function Card({ onPress, accessibilityLabel, style, children }: Props) {
+/** A Wanderly section: flat by default, boxed when `raised`, and tappable when `onPress` is set. */
+export function Card({ onPress, accessibilityLabel, raised = false, style, children }: Props) {
   const theme = useTheme();
-  const press = usePressScale(0.985);
-  const surface = [styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }, style];
+  const press = usePressScale(raised ? 0.985 : 1);
+  const surface = raised
+    ? [styles.raised, { backgroundColor: theme.backgroundElement, borderColor: theme.border }, style]
+    // Flat sections line up with the screen's text, so a card's own side padding is dropped.
+    : [styles.flat, { borderTopColor: theme.border }, style, styles.noSides];
   if (!onPress) return <View style={surface}>{children}</View>;
   return (
     <Animated.View style={press.style}>
@@ -28,7 +36,7 @@ export function Card({ onPress, accessibilityLabel, style, children }: Props) {
         onPress={onPress}
         onPressIn={press.onPressIn}
         onPressOut={press.onPressOut}
-        style={({ pressed }) => [surface, pressed && { opacity: 0.9 }]}>
+        style={({ pressed }) => [surface, pressed && { opacity: raised ? 0.9 : 0.6 }]}>
         {children}
       </Pressable>
     </Animated.View>
@@ -36,5 +44,7 @@ export function Card({ onPress, accessibilityLabel, style, children }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two, overflow: 'hidden' },
+  raised: { borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two, overflow: 'hidden' },
+  flat: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: Spacing.three, gap: Spacing.two },
+  noSides: { paddingHorizontal: 0, paddingLeft: 0, paddingRight: 0 },
 });

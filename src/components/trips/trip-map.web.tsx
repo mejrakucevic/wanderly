@@ -13,7 +13,7 @@ export type { TripPin };
 export function TripMap({ pins }: { pins: TripPin[] }) {
   const theme = useTheme();
   return (
-    <Card>
+    <Card raised>
       <ThemedText type="smallBold">Places in this trip</ThemedText>
       {pins.map((pin) => (
         <Pressable

@@ -94,7 +94,7 @@ export default function TripDetailScreen() {
       </TripCover>
 
       {tripPhase(trip) !== 'upcoming' ? (
-        <Card style={styles.soon} accessibilityLabel="Play the trip story" onPress={() => router.push({ pathname: '/story/[id]', params: { id: trip.id } })}>
+        <Card raised style={styles.soon} accessibilityLabel="Play the trip story" onPress={() => router.push({ pathname: '/story/[id]', params: { id: trip.id } })}>
           <AppIcon name="movie" color={theme.gold} />
           <View style={styles.flex}>
             <ThemedText type="smallBold">{tripPhase(trip) === 'past' ? 'Relive this trip' : 'Your story so far'}</ThemedText>
@@ -221,6 +221,7 @@ function PlanTab({ trip, activities, canEdit, pins }: { trip: Trip; activities: 
         <PlanSection key={category.id} trip={trip} category={category} canEdit={canEdit} items={sorted.filter((a) => a.category === category.id)} />
       ))}
       <Card
+        raised
         style={styles.soon}
         accessibilityLabel={canEdit ? 'Plan with AI' : 'Ask the AI about this trip'}
         onPress={() => router.push({ pathname: '/trip-ai', params: { tripId: trip.id, mode: canEdit ? 'plan' : 'ask' } })}>

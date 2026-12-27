@@ -112,7 +112,7 @@ export function ShareLinks({ trip }: { trip: Trip }) {
 
       {fresh ? (
         <Animated.View entering={FadeInDown.duration(250)}>
-          <Card style={[styles.card, { borderColor: theme.primary }]}>
+          <Card raised style={[styles.card, { borderColor: theme.primary }]}>
             <ThemedText type="smallBold">Your public link</ThemedText>
             <ThemedText selectable type="small" style={[styles.url, { backgroundColor: theme.accent }]}>{fresh.url}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">Copy or share it now: for your safety it can’t be shown again.</ThemedText>

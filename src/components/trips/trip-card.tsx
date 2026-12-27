@@ -19,6 +19,7 @@ export function TripCard({ trip, compact = false }: { trip: Trip; compact?: bool
     <Card
       accessibilityLabel={`${trip.title}, ${trip.destination}, ${dates}, ${countdown}`}
       onPress={() => router.push({ pathname: '/trip/[id]', params: { id: trip.id } })}
+      raised={!compact}
       style={compact ? styles.compact : undefined}>
       {compact ? null : <TripCover id={trip.id} destination={trip.destination} coverPath={trip.cover_image_path} label={phase === 'ongoing' ? 'Happening now' : undefined} />}
       <View style={styles.row}>
