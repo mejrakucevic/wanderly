@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { TripCard } from '@/components/trips/trip-card';
@@ -18,6 +18,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { listPhotos } from '@/services/photos';
 import { useAuth } from '@/providers/auth-provider';
 import { formatDate } from '@/utils/format';
+import { showAlert } from '@/lib/alert';
 
 export default function EntryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -58,7 +59,7 @@ export default function EntryDetailScreen() {
           secondary
           label="Post to the Wanderly feed"
           loading={posting}
-          onPress={() => Alert.alert(
+          onPress={() => showAlert(
             'Post to the Wanderly feed?',
             'Every Wanderly traveler can read this entry and see its photos, with your name and profile photo. Your trip and email stay hidden. You can take it off the feed any time by editing the entry.',
             [
@@ -69,7 +70,7 @@ export default function EntryDetailScreen() {
                   try {
                     await entryActions.update(entry.id, { visibility: 'public', in_feed: true });
                   } catch (cause) {
-                    Alert.alert('Post', errorMessage(cause));
+                    showAlert('Post', errorMessage(cause));
                   } finally {
                     setPosting(false);
                   }

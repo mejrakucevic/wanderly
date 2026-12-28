@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Switch, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
@@ -16,6 +16,7 @@ import { useTheme } from '@/hooks/use-theme';
 import * as api from '@/services/share-links';
 import type { Trip } from '@/types/models';
 import { formatDate } from '@/utils/format';
+import { showAlert } from '@/lib/alert';
 
 const EXPIRY = [
   { value: 'never', label: 'No end date' },
@@ -80,7 +81,7 @@ export function ShareLinks({ trip }: { trip: Trip }) {
   }
 
   function revoke(link: api.ShareLink) {
-    Alert.alert('Turn off this link?', 'It stops working immediately for everyone who has it.', [
+    showAlert('Turn off this link?', 'It stops working immediately for everyone who has it.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Turn off', style: 'destructive', onPress: async () => {

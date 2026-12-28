@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { PlaceField } from '@/components/places/place-field';
 import { ThemedText } from '@/components/themed-text';
@@ -9,6 +9,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { AppIcon } from '@/components/ui/app-icon';
 import { ChipGroup } from '@/components/ui/chip';
 import { DateField } from '@/components/ui/date-field';
+import { FormGone } from '@/components/ui/form-gone';
 import { FormSheet } from '@/components/ui/form-sheet';
 import { TextField } from '@/components/ui/text-field';
 import { Radius, Spacing } from '@/constants/theme';
@@ -16,13 +17,16 @@ import { entryActions, errorMessage, useTravelData } from '@/data/travel-store';
 import { useProfile } from '@/data/profile-store';
 import { useRequest } from '@/hooks/use-request';
 import { useTheme } from '@/hooks/use-theme';
-import { pickPhotos, takePhoto, uploadTripPhoto, type PickedPhoto } from '@/lib/trip-photos';
+import { pickPhotos, removeTripPhoto, takePhoto, uploadTripPhoto, type PickedPhoto } from '@/lib/trip-photos';
+import { useDirty } from '@/hooks/use-dirty';
+import { dateInRange } from '@/utils/validate';
 import { useAuth } from '@/providers/auth-provider';
 import * as photosApi from '@/services/photos';
 import type { DiaryVisibility } from '@/types/models';
 import { parseISODate, todayISO } from '@/utils/format';
 import { asPlace, middleOf, type Place } from '@/services/places';
 import { goBack } from '@/utils/navigation';
+import { showAlert } from '@/lib/alert';
 
 /** Who can read an entry. "feed" is a public entry that is also posted to the Wanderly feed. */
 type Audience = DiaryVisibility | 'feed';
@@ -33,7 +37,7 @@ const AUDIENCES: { value: Audience; label: string; icon: 'lock' | 'people' | 'li
   { value: 'private', label: 'Only me', icon: 'lock', detail: 'Only you can read this entry.' },
 ];
 
-export default function EntryFormScreen() {
+function EntryForm() {
   const theme = useTheme();
   // post=1 opens the form as a feed post (from Friends → Feed).
   const { id, tripId, post } = useLocalSearchParams<{ id?: string; tripId?: string; post?: string }>();
@@ -66,6 +70,7 @@ export default function EntryFormScreen() {
   const [added, setAdded] = useState<PickedPhoto[]>([]);
   const keptPhotos = (saved.data ?? []).filter((p) => !removed.includes(p.id));
   const photoCount = keptPhotos.length + added.length;
+  const dirty = useDirty({ selectedTrip, title, content, date, audience, place, removed: removed.length, added: added.length });
 
   const [photoError, setPhotoError] = useState<string | null>(null);
   async function choosePhotos(fromCamera: boolean) {
@@ -83,7 +88,13 @@ export default function EntryFormScreen() {
     for (const id of removed) await photosApi.deletePhoto(entryId, id);
     for (const photo of added) {
       const path = await uploadTripPhoto(tripOfEntry, userId, photo);
-      await photosApi.addPhoto(entryId, path);
+      try {
+        await photosApi.addPhoto(entryId, path);
+      } catch (cause) {
+        // The file is uploaded but not part of the entry: remove it rather than leave it behind.
+        await removeTripPhoto(path).catch(() => {});
+        throw cause;
+      }
     }
   }
 
@@ -93,6 +104,7 @@ export default function EntryFormScreen() {
     if (!trips.some((t) => t.id === selectedTrip)) next.trip = 'Choose the trip this memory belongs to.';
     if (!title.trim()) next.title = 'Give this entry a title.';
     if (!parseISODate(date)) next.date = 'Choose a date.';
+    else if (!dateInRange(date)) next.date = 'Check the year: use a date between 1900 and 2100.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     // Only public entries can be in the feed; anything else takes the entry off it.
@@ -101,8 +113,8 @@ export default function EntryFormScreen() {
     setSaveError(null);
     try {
       if (existing) {
-        await entryActions.update(existing.id, input);
-        await savePhotos(existing.id, existing.trip_id);
+        const updated = await entryActions.update(existing.id, input);
+        await savePhotos(existing.id, updated.trip_id);
         goBack({ pathname: '/entry/[id]', params: { id: existing.id } });
       } else {
         const entry = await entryActions.create(input);
@@ -111,7 +123,7 @@ export default function EntryFormScreen() {
         try {
           await savePhotos(entry.id, entry.trip_id);
         } catch (cause) {
-          Alert.alert('Entry saved, photos not added', `${errorMessage(cause)} Open the entry and tap edit to try the photos again.`);
+          showAlert('Entry saved, photos not added', `${errorMessage(cause)} Open the entry and tap edit to try the photos again.`);
         }
         // A post written from the feed goes back to the feed, which shows it at the top.
         if (post === '1') { goBack({ pathname: '/friends' }); return; }
@@ -126,7 +138,7 @@ export default function EntryFormScreen() {
 
   function confirmDelete() {
     if (!existing) return;
-    Alert.alert('Delete this entry?', 'This can’t be undone.', [
+    showAlert('Delete this entry?', 'This can’t be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete', style: 'destructive', onPress: async () => {
@@ -144,7 +156,7 @@ export default function EntryFormScreen() {
   }
 
   return (
-    <FormSheet title={isEdit ? 'Edit entry' : post === '1' ? 'New post' : 'New entry'} saveLabel={isPost && !existing?.posted_at ? 'Post' : 'Save'} onSave={save} saving={saving} error={saveError}>
+    <FormSheet title={isEdit ? 'Edit entry' : post === '1' ? 'New post' : 'New entry'} saveLabel={isPost && !existing?.posted_at ? 'Post' : 'Save'} onSave={save} saving={saving} error={saveError} dirty={dirty}>
       <View style={styles.group}>
         <ThemedText type="smallBold">Trip</ThemedText>
         {tripOptions.length > 0
@@ -253,3 +265,11 @@ const styles = StyleSheet.create({
   photoChoices: { flexDirection: 'row', gap: Spacing.two },
   photos: { flex: 1, borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius.card, padding: Spacing.three, alignItems: 'center', gap: Spacing.two },
 });
+
+/** Editing waits until the diary entry is loaded, and says so when it is gone. */
+export default function EntryFormScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { entries, isLoading } = useTravelData();
+  if (id && !entries.some((item) => item.id === id)) return <FormGone title="Edit entry" what="diary entry" loading={isLoading} />;
+  return <EntryForm />;
+}

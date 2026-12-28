@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { AlertHost } from '@/components/ui/alert-host';
 import { useTheme } from '@/hooks/use-theme';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
 import { takePendingInvite } from '@/utils/invites';
@@ -84,6 +85,7 @@ export default function RootLayout() {
       } }}>
         <StatusBar style="light" />
         <RootNavigator />
+        <AlertHost />
       </ThemeProvider>
     </AuthProvider>
     </GestureHandlerRootView>

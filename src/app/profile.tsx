@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui/screen';
@@ -15,6 +15,7 @@ import { errorMessage, useTravelData } from '@/data/travel-store';
 import { tripPhase } from '@/utils/format';
 import { useAuth } from '@/providers/auth-provider';
 import { signOut } from '@/services/auth';
+import { showAlert } from '@/lib/alert';
 
 export default function ProfileScreen() {
   const theme = useTheme();
@@ -44,7 +45,7 @@ export default function ProfileScreen() {
 
   function photoOptions() {
     if (!profile?.avatar_path) return void changePhoto();
-    Alert.alert('Profile photo', undefined, [
+    showAlert('Profile photo', undefined, [
       { text: 'Choose a new photo', onPress: () => void changePhoto() },
       {
         text: 'Remove photo', style: 'destructive', onPress: async () => {

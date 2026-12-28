@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { AppIcon } from '@/components/ui/app-icon';
@@ -12,6 +12,7 @@ import { cityActions, countryActions, errorMessage, useTravelData } from '@/data
 import { useTheme } from '@/hooks/use-theme';
 import type { CountryStatus } from '@/services/countries';
 import { formatDateRange } from '@/utils/format';
+import { showAlert } from '@/lib/alert';
 
 /**
  * Panel under the globe for the selected country: mark it as visited or as a place you want to
@@ -51,7 +52,7 @@ export function CountrySheet({ code, onClose, maxHeight, bottomInset = 0 }: {
   const remove = () => saved && run('remove', () => countryActions.remove(saved.id));
 
   function visitedOptions() {
-    Alert.alert(name, undefined, [
+    showAlert(name, undefined, [
       { text: 'Move to “Want to go”', onPress: () => void mark('wishlist') },
       { text: 'Remove from my countries', style: 'destructive', onPress: () => void remove() },
       { text: 'Cancel', style: 'cancel' },
@@ -131,7 +132,7 @@ export function CountrySheet({ code, onClose, maxHeight, bottomInset = 0 }: {
                 key={city.id}
                 accessibilityRole="button"
                 accessibilityLabel={`${city.name}, ${city.status === 'visited' ? 'visited' : 'want to go'}. Options`}
-                onPress={() => Alert.alert(city.name, city.region ?? undefined, [
+                onPress={() => showAlert(city.name, city.region ?? undefined, [
                   city.status === 'visited'
                     ? { text: 'Move to “Want to go”', onPress: () => void run('wishlist', () => cityActions.setStatus(city.id, 'wishlist')) }
                     : { text: 'I’ve been here', onPress: () => void run('visited', () => cityActions.setStatus(city.id, 'visited')) },

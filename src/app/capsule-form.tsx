@@ -8,6 +8,7 @@ import { AppIcon } from '@/components/ui/app-icon';
 import { ChipGroup } from '@/components/ui/chip';
 import { DateField } from '@/components/ui/date-field';
 import { FormSheet } from '@/components/ui/form-sheet';
+import { useDirty } from '@/hooks/use-dirty';
 import { IconButton } from '@/components/ui/icon-button';
 import { TextField } from '@/components/ui/text-field';
 import { Radius, Spacing } from '@/constants/theme';
@@ -41,10 +42,15 @@ export default function CapsuleFormScreen() {
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dirty = useDirty({ title, opensOn, message, photo: Boolean(photo) });
 
   async function choosePhoto() {
-    const [picked] = await pickPhotos();
-    if (picked) setPhoto(picked);
+    try {
+      const [picked] = await pickPhotos();
+      if (picked) setPhoto(picked);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The photo could not be added.');
+    }
   }
 
   async function seal() {
@@ -70,7 +76,7 @@ export default function CapsuleFormScreen() {
   }
 
   return (
-    <FormSheet title={capsuleId ? 'Add my message' : 'New time capsule'} saveLabel="Seal" onSave={() => void seal()} saving={saving} error={error}>
+    <FormSheet title={capsuleId ? 'Add my message' : 'New time capsule'} saveLabel="Seal" onSave={seal} saving={saving} error={error} dirty={dirty}>
       <TextField
         label="Your message"
         value={message}

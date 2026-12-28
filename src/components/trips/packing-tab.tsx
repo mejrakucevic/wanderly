@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
@@ -14,6 +14,7 @@ import { memberName } from '@/hooks/use-trip-members';
 import { useTheme } from '@/hooks/use-theme';
 import * as api from '@/services/checklists';
 import type { Trip, TripMember } from '@/types/models';
+import { showAlert } from '@/lib/alert';
 
 /** Extra ready-made items, offered in the list's ⋯ menu (ids from GET /api/checklist-templates). */
 const EXTRAS = [
@@ -180,12 +181,12 @@ function ListCard({ trip, list, myId, members, hasPrivate, onChange, onDelete, o
   }
 
   function menu() {
-    Alert.alert(list.title, undefined, [
+    showAlert(list.title, undefined, [
       { text: 'Add ready-made items…', onPress: chooseTemplate },
       ...(done > 0 ? [{ text: 'Untick everything', onPress: () => void run(() => api.resetChecklist(list.id)) }] : []),
       ...(!list.personal && !hasPrivate ? [{ text: 'Start a private list', onPress: () => void startPrivate() }] : []),
       {
-        text: 'Delete list', style: 'destructive' as const, onPress: () => Alert.alert('Delete this list?', 'Its items will be deleted too.', [
+        text: 'Delete list', style: 'destructive' as const, onPress: () => showAlert('Delete this list?', 'Its items will be deleted too.', [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Delete', style: 'destructive', onPress: () => void run(async () => { await api.deleteChecklist(list.id); onDelete(); }) },
         ]),
@@ -195,7 +196,7 @@ function ListCard({ trip, list, myId, members, hasPrivate, onChange, onDelete, o
   }
 
   function chooseTemplate() {
-    Alert.alert('Add ready-made items', 'Only items that aren’t on your list yet are added.', [
+    showAlert('Add ready-made items', 'Only items that aren’t on your list yet are added.', [
       ...EXTRAS.map((extra) => ({ text: extra.label, onPress: () => void run(() => api.addTemplate(list.id, extra.id)) })),
       { text: '🧳 Essentials', onPress: () => void run(() => api.addTemplate(list.id, 'essentials')) },
       { text: 'Cancel', style: 'cancel' as const },
@@ -211,7 +212,7 @@ function ListCard({ trip, list, myId, members, hasPrivate, onChange, onDelete, o
   }
 
   function confirmDelete(item: api.ChecklistItem) {
-    Alert.alert(`Remove “${item.text}”?`, undefined, [
+    showAlert(`Remove “${item.text}”?`, undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: () => void run(() => api.deleteItem(list.id, item.id)) },
     ]);

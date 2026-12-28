@@ -1,43 +1,72 @@
-import type { PropsWithChildren } from 'react';
+import { useRef, useState, type PropsWithChildren } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { showAlert } from '@/lib/alert';
 import { goBack } from '@/utils/navigation';
 
 type Props = PropsWithChildren<{
   title: string;
   saveLabel?: string;
-  onSave: () => void;
+  /** May return a promise: Save then ignores further taps until it settles. */
+  onSave?: () => void | Promise<void>;
   error?: string | null;
   /** Disables Save and shows a spinner while the request is running. */
   saving?: boolean;
+  /** Something was typed or changed: Cancel asks before throwing it away. */
+  dirty?: boolean;
 }>;
 
 /** Layout for modal forms: Cancel · Title · Save header, keyboard-aware scrolling body. */
-export function FormSheet({ title, saveLabel = 'Save', onSave, error, saving = false, children }: Props) {
+export function FormSheet({ title, saveLabel = 'Save', onSave, error, saving = false, dirty = false, children }: Props) {
   const theme = useTheme();
+  // A ref, not state: two quick taps arrive before React re-renders the disabled button, and each
+  // would otherwise save its own copy (two identical trips or expenses).
+  const running = useRef(false);
+  const [pending, setPending] = useState(false);
+  const busy = saving || pending;
+
+  async function save() {
+    if (!onSave || running.current || saving) return;
+    running.current = true;
+    setPending(true);
+    try {
+      await onSave();
+    } finally {
+      running.current = false;
+      setPending(false);
+    }
+  }
+
+  function cancel() {
+    if (!dirty || busy) return goBack();
+    showAlert('Discard your changes?', 'What you typed here will be lost.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: () => goBack() },
+    ]);
+  }
   return (
     <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={[styles.page, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { borderBottomColor: theme.border }]}>
-        <Pressable accessibilityRole="button" onPress={() => goBack()} hitSlop={8} style={styles.headerButton}>
+        <Pressable accessibilityRole="button" onPress={cancel} hitSlop={8} style={styles.headerButton}>
           <ThemedText themeColor="textSecondary">Cancel</ThemedText>
         </Pressable>
         <ThemedText accessibilityRole="header" style={styles.title} numberOfLines={1}>{title}</ThemedText>
-        <Pressable
+        {onSave ? <Pressable
           accessibilityRole="button"
           accessibilityLabel={saveLabel}
-          accessibilityState={{ disabled: saving, busy: saving }}
-          disabled={saving}
-          onPress={onSave}
+          accessibilityState={{ disabled: busy, busy }}
+          disabled={busy}
+          onPress={() => void save()}
           hitSlop={8}
           style={[styles.headerButton, styles.right]}>
-          {saving
+          {busy
             ? <ActivityIndicator color={theme.primary} />
             : <ThemedText themeColor="primary" style={styles.save}>{saveLabel}</ThemedText>}
-        </Pressable>
+        </Pressable> : <View style={styles.headerButton} />}
       </View>
       <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">

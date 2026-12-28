@@ -1,22 +1,26 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { ChipGroup } from '@/components/ui/chip';
 import { DateField } from '@/components/ui/date-field';
+import { FormGone } from '@/components/ui/form-gone';
 import { FormSheet } from '@/components/ui/form-sheet';
 import { TextField } from '@/components/ui/text-field';
 import { Radius, Spacing } from '@/constants/theme';
 import { errorMessage, expenseActions, useTravelData } from '@/data/travel-store';
 import { useRequest } from '@/hooks/use-request';
+import { useDirty } from '@/hooks/use-dirty';
 import { useTheme } from '@/hooks/use-theme';
+import { dateInRange, parseAmount } from '@/utils/validate';
 import { memberName, useTripMembers } from '@/hooks/use-trip-members';
 import { useAuth } from '@/providers/auth-provider';
 import { EXPENSE_CATEGORIES, getRate, type ExpenseCategory, type ExpenseInput, type Share, type Split } from '@/services/expenses';
 import { parseISODate, todayISO } from '@/utils/format';
 import { goBack } from '@/utils/navigation';
+import { showAlert } from '@/lib/alert';
 
 const CATEGORY_OPTIONS = EXPENSE_CATEGORIES.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }));
 type SplitKind = 'none' | 'equal' | 'exact' | 'percent';
@@ -28,7 +32,7 @@ const SPLIT_OPTIONS = [
 ] as const;
 const toNumber = (text: string) => Number(text.replace(',', '.'));
 
-export default function ExpenseFormScreen() {
+function ExpenseForm() {
   const { id, tripId } = useLocalSearchParams<{ id?: string; tripId?: string }>();
   const { trips, expenses } = useTravelData();
   const existing = expenses.find((e) => e.id === id);
@@ -75,22 +79,31 @@ export default function ExpenseFormScreen() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const dirty = useDirty({ title, amount, category, date, payer, splitKind, chosen, values, currency, manualRate });
+
   const backToTrip = () => goBack(trip ? { pathname: '/trip/[id]', params: { id: trip.id } } : '/trips');
 
   async function save() {
     if (!trip || saving || trip.role === 'viewer') return;
-    const value = Number(amount.replace(',', '.'));
     const next: typeof errors = {};
+    const code = /^[A-Z]{3}$/.test(currency) ? currency : undefined;
+    const parsed = parseAmount(amount, { currency: code, max: 10_000_000, allowZero: false });
+    const value = parsed.value ?? 0;
     if (!title.trim()) next.title = 'What was it for?';
-    if (!amount.trim() || !Number.isFinite(value) || value <= 0) next.amount = 'Enter an amount above 0.';
+    if (parsed.error) next.amount = parsed.error;
+    else if (parsed.value === null) next.amount = 'Enter the amount.';
     if (!parseISODate(date)) next.date = 'Choose a date.';
+    else if (!dateInRange(date)) next.date = 'Check the year: use a date between 1900 and 2100.';
     if (!/^[A-Z]{3}$/.test(currency)) next.currency = 'Use a 3-letter code, e.g. EUR, BAM or USD.';
     let split: Split = { type: 'equal', user_ids: [payer] };
     if (splitKind === 'equal') {
       if (!inSplit.length) next.split = 'Choose who shares it.';
       split = { type: 'equal', user_ids: inSplit };
     } else if (splitKind === 'exact' || splitKind === 'percent') {
-      const entries = people.map((id) => ({ id, value: toNumber(values[id] ?? '') })).filter((e) => Number.isFinite(e.value) && e.value > 0);
+      const typed = people.map((id) => ({ id, text: (values[id] ?? '').trim() })).filter((e) => e.text !== '');
+      // A typo like "-5" or "5e" used to be skipped without a word; now it is pointed out.
+      if (typed.some((e) => !/^\d+([.,]\d+)?$/.test(e.text))) next.split = 'Use plain numbers like 12.50 for each person.';
+      const entries = typed.map((e) => ({ id: e.id, value: toNumber(e.text) })).filter((e) => Number.isFinite(e.value) && e.value > 0);
       const sum = entries.reduce((a, e) => a + e.value, 0);
       if (splitKind === 'exact' && Math.abs(sum - value) > 0.005) next.split = `The amounts add up to ${sum.toFixed(2)}, not ${value.toFixed(2)}.`;
       if (splitKind === 'percent' && Math.abs(sum - 100) > 0.001) next.split = `The percentages add up to ${sum}, not 100.`;
@@ -99,11 +112,14 @@ export default function ExpenseFormScreen() {
         : { type: 'percent', shares: entries.map((e) => ({ user_id: e.id, percent: e.value })) };
     }
     const typedRate = toNumber(manualRate);
+    if (foreign && manualRate.trim() && !(Number.isFinite(typedRate) && typedRate > 0 && typedRate <= 1_000_000)) {
+      next.currency = 'The exchange rate must be a number above 0, like 1.95.';
+    }
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
     const input: ExpenseInput = {
-      title: title.trim(), amount: Math.round(value * 100) / 100, category, expense_date: date,
+      title: title.trim(), amount: value, category, expense_date: date,
       currency, paid_by: payer, split,
       ...(foreign && manualRate.trim() && typedRate > 0 ? { exchange_rate: typedRate } : {}),
     };
@@ -121,7 +137,7 @@ export default function ExpenseFormScreen() {
 
   function confirmDelete() {
     if (!existing) return;
-    Alert.alert('Delete this spending?', `“${existing.title}” will be removed.`, [
+    showAlert('Delete this spending?', `“${existing.title}” will be removed.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete', style: 'destructive', onPress: async () => {
@@ -144,6 +160,7 @@ export default function ExpenseFormScreen() {
       saveLabel={isEdit ? 'Save' : 'Add'}
       onSave={save}
       saving={saving}
+      dirty={dirty}
       error={!trip ? 'This trip no longer exists.' : trip.role === 'viewer' ? 'You can view this trip but not change it.' : saveError}>
       {trip ? <ThemedText themeColor="textSecondary">For {trip.title}</ThemedText> : null}
       <View style={styles.row}>
@@ -228,3 +245,11 @@ const styles = StyleSheet.create({
   shareRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 48 },
   shareInput: { width: 96, borderWidth: 1, borderRadius: Radius.small, paddingHorizontal: Spacing.two, paddingVertical: Spacing.two, fontSize: 16, textAlign: 'right' },
 });
+
+/** Editing waits until the expense is loaded, and says so when it is gone. */
+export default function ExpenseFormScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { expenses, isLoading } = useTravelData();
+  if (id && !expenses.some((item) => item.id === id)) return <FormGone title="Edit spending" what="expense" loading={isLoading} />;
+  return <ExpenseForm />;
+}

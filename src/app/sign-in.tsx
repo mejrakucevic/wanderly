@@ -8,7 +8,7 @@ import { AppIcon } from '@/components/ui/app-icon';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/providers/auth-provider';
-import { signIn, signUp } from '@/services/auth';
+import { signIn, signUp, authErrorMessage } from '@/services/auth';
 
 export default function SignInScreen() {
   const theme = useTheme();
@@ -37,8 +37,18 @@ export default function SignInScreen() {
       setError('Enter your password.');
       return;
     }
-    if (isSignUp && password.length < 6) {
-      setError('Choose a password with at least 6 characters.');
+    // The same rule as the Wanderly server: 8 characters at least, and 72 at most (longer passwords
+    // would be cut off silently by the password hash).
+    if (isSignUp && password.length < 8) {
+      setError('Choose a password with at least 8 characters.');
+      return;
+    }
+    if (password.length > 72) {
+      setError('Use a password of at most 72 characters.');
+      return;
+    }
+    if (isSignUp && !password.trim()) {
+      setError('A password can’t be only spaces.');
       return;
     }
     if (isSignUp && password !== confirmation) {
@@ -64,7 +74,7 @@ export default function SignInScreen() {
       }
       // The root's protected routes react to the Supabase session event.
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Something went wrong. Please try again.');
+      setError(authErrorMessage(cause));
     } finally {
       inFlight.current = false;
       setIsSubmitting(false);

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -18,6 +18,7 @@ import { countryActions, errorMessage, useTravelData } from '@/data/travel-store
 import { useTheme } from '@/hooks/use-theme';
 import type { CountryStatus } from '@/services/countries';
 import type { UserCountry } from '@/types/models';
+import { showAlert } from '@/lib/alert';
 
 export default function CountriesScreen() {
   const theme = useTheme();
@@ -40,10 +41,10 @@ export default function CountriesScreen() {
       try {
         await action();
       } catch (cause) {
-        Alert.alert('Something went wrong', errorMessage(cause));
+        showAlert('Something went wrong', errorMessage(cause));
       }
     };
-    Alert.alert(`${countryFlag(country.country_code)} ${name}`, undefined, [
+    showAlert(`${countryFlag(country.country_code)} ${name}`, undefined, [
       {
         text: other === 'visited' ? 'I’ve been here' : 'Move to “Want to go”',
         onPress: () => void run(() => countryActions.set(country.country_code, other)),

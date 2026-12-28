@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { EntryCard } from '@/components/diary/entry-card';
 import { BalancesCard } from '@/components/trips/balances-card';
@@ -31,6 +31,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/providers/auth-provider';
 import type { Expense, Trip, TripActivity } from '@/types/models';
 import { daysBetween, formatDate, formatDateRange, formatMoney, tripCountdown, tripPhase } from '@/utils/format';
+import { showAlert } from '@/lib/alert';
 
 type Tab = 'plan' | 'expenses' | 'packing' | 'diary' | 'people';
 const TABS = [
@@ -137,15 +138,20 @@ function CoverButton({ tripId, userId, current }: { tripId: string; userId: stri
   const theme = useTheme();
   const [busy, setBusy] = useState(false);
   async function change() {
-    const [photo] = await pickPhotos();
-    if (!photo) return;
-    setBusy(true);
+    if (busy) return;
+    let path: string | null = null;
     try {
-      const path = await uploadTripPhoto(tripId, userId, photo);
+      const [photo] = await pickPhotos();
+      if (!photo) return;
+      setBusy(true);
+      path = await uploadTripPhoto(tripId, userId, photo);
       await tripActions.update(tripId, { cover_image_path: path });
-      if (current && current !== path) await removeTripPhoto(current);
+      path = null; // saved: it is the cover now
+      if (current) await removeTripPhoto(current).catch(() => {});
     } catch (cause) {
-      Alert.alert('Cover photo', errorMessage(cause));
+      if (path) void removeTripPhoto(path).catch(() => {}); // uploaded but not saved as the cover
+
+      showAlert('Cover photo', errorMessage(cause));
     } finally {
       setBusy(false);
     }

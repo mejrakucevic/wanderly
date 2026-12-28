@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, Share, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
@@ -19,6 +19,7 @@ import * as membersApi from '@/services/members';
 import type { Trip, TripInvite, TripMember } from '@/types/models';
 import { formatDate } from '@/utils/format';
 import { inviteUrl } from '@/utils/invites';
+import { showAlert } from '@/lib/alert';
 
 const ROLE_LABEL = { owner: 'Owner', editor: 'Can edit', viewer: 'Can view' } as const;
 
@@ -84,7 +85,7 @@ export function PeopleTab({ trip, myId, members, isLoading, error, reload }: Pro
         setInviting(false);
       }
     });
-    Alert.alert('Invite friends', 'Send a link in any chat. Everyone who opens it in the next 7 days can join.', [
+    showAlert('Invite friends', 'Send a link in any chat. Everyone who opens it in the next 7 days can join.', [
       { text: 'They can plan with me', onPress: () => make('editor') },
       { text: 'They can only look', onPress: () => make('viewer') },
       { text: 'Cancel', style: 'cancel' },
@@ -94,7 +95,7 @@ export function PeopleTab({ trip, myId, members, isLoading, error, reload }: Pro
   function manage(member: TripMember) {
     const name = memberName(member);
     const other = member.role === 'editor' ? 'viewer' : 'editor';
-    Alert.alert(name, `${ROLE_LABEL[member.role]} · ${member.email ?? 'Account deleted'}`, [
+    showAlert(name, `${ROLE_LABEL[member.role]} · ${member.email ?? 'Account deleted'}`, [
       {
         text: other === 'editor' ? 'Let them edit the plan' : 'Make view only',
         onPress: () => void run(async () => { await membersApi.updateMemberRole(trip.id, member.user_id, other); await reload(); }),
@@ -106,7 +107,7 @@ export function PeopleTab({ trip, myId, members, isLoading, error, reload }: Pro
 
   function confirmRemove(member: TripMember) {
     const leaving = member.user_id === myId;
-    Alert.alert(
+    showAlert(
       leaving ? 'Leave this trip?' : `Remove ${memberName(member)}?`,
       leaving ? 'You’ll need a new invite to come back. Your diary entries stay yours.' : 'They will no longer see this trip.',
       [

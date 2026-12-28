@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -11,6 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { getBalances, recordSettlement } from '@/services/expenses';
 import type { Trip } from '@/types/models';
 import { formatMoney } from '@/utils/format';
+import { showAlert } from '@/lib/alert';
 
 const nameOf = (email: string | null, id: string, myId: string) => (id === myId ? 'You' : email ? email.split('@')[0] : 'Someone');
 
@@ -27,7 +28,7 @@ export function BalancesCard({ trip, myId, version }: { trip: Trip; myId: string
   if (!data || data.members.length < 2) return null; // only for trips shared with others
 
   function confirm(from: string, to: string, amount: number, fromName: string, toName: string) {
-    Alert.alert('Record this payment?', `${fromName} paid ${toName} ${formatMoney(amount, data!.currency)}.`, [
+    showAlert('Record this payment?', `${fromName} paid ${toName} ${formatMoney(amount, data!.currency)}.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Record', onPress: async () => {
@@ -36,7 +37,7 @@ export function BalancesCard({ trip, myId, version }: { trip: Trip; myId: string
             await recordSettlement(trip.id, { from_user_id: from, to_user_id: to, amount, currency: data!.currency });
             await travel.reload(); // the payback shows in the list and the balances reload
           } catch (cause) {
-            Alert.alert('Payment', errorMessage(cause));
+            showAlert('Payment', errorMessage(cause));
           } finally {
             setBusy(null);
           }

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
@@ -21,6 +21,7 @@ import { memberName, useTripMembers } from '@/hooks/use-trip-members';
 import { useAuth } from '@/providers/auth-provider';
 import { deleteCapsule, removeCapsuleNote, type Capsule } from '@/services/capsules';
 import { daysBetween, formatDate, todayISO } from '@/utils/format';
+import { showAlert } from '@/lib/alert';
 
 /** A trip's time capsules: sealed ones count down, opened ones can be unsealed and read. */
 export default function CapsulesScreen() {
@@ -85,10 +86,10 @@ function CapsuleItem({ tripId, capsule, nameOf, onChange }: {
 
   function menu() {
     const others = capsule.authors.length - (capsule.i_added ? 1 : 0);
-    Alert.alert(capsule.title, undefined, [
+    showAlert(capsule.title, undefined, [
       ...(capsule.i_added && !capsule.is_open ? [{ text: 'Take my message out', onPress: () => void run(() => removeCapsuleNote(tripId, capsule.id)) }] : []),
       ...(capsule.can_delete ? [{
-        text: 'Delete capsule', style: 'destructive' as const, onPress: () => Alert.alert(
+        text: 'Delete capsule', style: 'destructive' as const, onPress: () => showAlert(
           'Delete this capsule?',
           others > 0 ? `${others} other message${others === 1 ? '' : 's'} will be lost too. This can’t be undone.` : 'This can’t be undone.',
           [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => void run(() => deleteCapsule(tripId, capsule.id)) }],

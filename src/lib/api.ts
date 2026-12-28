@@ -40,6 +40,26 @@ export class ApiRequestError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 
+/**
+ * The message to show for a failed answer. The API's "Invalid request." alone tells the user
+ * nothing, so its first field problem is added; a page that isn't JSON at all (a proxy's 502 page,
+ * a server that is starting) gets a plain sentence instead of "Unexpected token <".
+ */
+async function failure(response: Response) {
+  const result = await response.json().catch(() => null);
+  if (typeof result?.error !== 'string') {
+    return new ApiRequestError(response.status >= 500
+      ? 'The Wanderly server had a problem. Please try again in a moment.'
+      : `The request failed (${response.status}). Please try again.`, response.status);
+  }
+  const detail = Array.isArray(result.details) ? result.details[0] : null;
+  if (detail?.message) {
+    const field = typeof detail.field === 'string' && detail.field ? `${detail.field.replace(/_/g, ' ')}: ` : '';
+    return new ApiRequestError(`${field}${detail.message}`, response.status);
+  }
+  return new ApiRequestError(result.error, response.status);
+}
+
 /** `timeoutMs`: how long to wait for the API (AI answers can take up to a minute). */
 export async function apiRequest<T>(path: string, method = 'GET', body?: unknown, { timeoutMs = 15000 } = {}): Promise<T> {
   if (!baseUrl) throw new Error('Add EXPO_PUBLIC_API_URL to .env.local and reload the app.');
@@ -60,12 +80,8 @@ export async function apiRequest<T>(path: string, method = 'GET', body?: unknown
       signal: controller.signal,
     });
     if (response.status === 204) return undefined as T;
-    const result = await response.json();
-    if (!response.ok) {
-      const message = typeof result?.error === 'string' ? result.error : 'The API request failed.';
-      throw new ApiRequestError(message, response.status);
-    }
-    return result as T;
+    if (!response.ok) throw await failure(response);
+    return (await response.json()) as T;
   } finally {
     clearTimeout(timeout);
   }
@@ -78,9 +94,8 @@ export async function publicRequest<T>(path: string): Promise<T> {
   const timeout = setTimeout(() => controller.abort(), 15000);
   try {
     const response = await fetch(`${baseUrl}${path}`, { signal: controller.signal });
-    const result = await response.json();
-    if (!response.ok) throw new ApiRequestError(typeof result?.error === 'string' ? result.error : 'The API request failed.', response.status);
-    return result as T;
+    if (!response.ok) throw await failure(response);
+    return (await response.json()) as T;
   } finally {
     clearTimeout(timeout);
   }
