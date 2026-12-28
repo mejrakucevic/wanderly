@@ -1,3 +1,4 @@
+import { usePreventRemove } from 'expo-router';
 import { useRef, useState, type PropsWithChildren } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,12 +42,19 @@ export function FormSheet({ title, saveLabel = 'Save', onSave, error, saving = f
     }
   }
 
-  function cancel() {
-    if (!dirty || busy) return goBack();
+  // Any way of leaving with unsaved changes asks first: Cancel, Android's back button or gesture,
+  // iOS swipe, and on the web closing or reloading the page. While saving (or deleting) the form
+  // closes itself, so nothing is asked then.
+  const [discarding, setDiscarding] = useState(false);
+  usePreventRemove(dirty && !busy && !discarding, ({ repeat }) => {
     showAlert('Discard your changes?', 'What you typed here will be lost.', [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: () => goBack() },
+      { text: 'Discard', style: 'destructive', onPress: () => { setDiscarding(true); repeat(); } },
     ]);
+  });
+
+  function cancel() {
+    goBack();
   }
   return (
     <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={[styles.page, { backgroundColor: theme.background }]}>

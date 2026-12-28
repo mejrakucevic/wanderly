@@ -42,6 +42,7 @@ function ExpenseForm() {
   const tripOfExpense = existing?.trip_id ?? tripId;
   const trip = trips.find((t) => t.id === tripOfExpense);
   const isEdit = Boolean(existing);
+  const version = existing?.updated_at;
 
   const [title, setTitle] = useState(existing?.title ?? '');
   const [amount, setAmount] = useState(existing ? String(existing.amount) : '');
@@ -126,7 +127,7 @@ function ExpenseForm() {
     setSaving(true);
     setSaveError(null);
     try {
-      if (existing) await expenseActions.update(existing.id, input);
+      if (existing) await expenseActions.update(existing.id, input, version);
       else await expenseActions.create({ ...input, trip_id: trip.id });
       backToTrip();
     } catch (cause) {

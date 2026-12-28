@@ -1,4 +1,4 @@
-import { apiRequest } from '@/lib/api';
+import { apiRequest, type Versioned } from '@/lib/api';
 import type { Insert, Update, Trip } from '@/types/models';
 
 export type CreateTrip = Pick<Insert<'trips'>, 'title' | 'destination' | 'start_date' | 'end_date' | 'description' | 'cover_image_path' | 'budget' | 'currency'>;
@@ -13,7 +13,7 @@ export function getTrip(id: string) {
 export function createTrip(input: CreateTrip) {
   return apiRequest<Trip>('/api/trips', 'POST', input);
 }
-export function updateTrip(id: string, input: UpdateTrip) {
+export function updateTrip(id: string, input: UpdateTrip & Versioned) {
   return apiRequest<Trip>(`/api/trips/${encodeURIComponent(id)}`, 'PATCH', input);
 }
 export function deleteTrip(id: string) {

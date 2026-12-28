@@ -36,6 +36,12 @@ function devServerHost() {
 export const apiBaseUrl = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, devServerHost());
 const baseUrl = apiBaseUrl;
 
+/** Sent with an edit: the updated_at the form opened with. The server refuses (409) if it changed since. */
+export type Versioned = { expected_updated_at?: string };
+
+/** The server's answer when an edit was based on an older version. */
+export const isEditConflict = (cause: unknown) => cause instanceof ApiRequestError && cause.status === 409 && /changed somewhere else/.test(cause.message);
+
 export class ApiRequestError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }

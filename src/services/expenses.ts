@@ -1,4 +1,4 @@
-import { apiRequest } from '@/lib/api';
+import { apiRequest, type Versioned } from '@/lib/api';
 import type { Expense } from '@/types/models';
 
 export const EXPENSE_CATEGORIES = ['food', 'transport', 'accommodation', 'activities', 'other'] as const;
@@ -41,7 +41,7 @@ export function listExpenses(limit = 100, offset = 0) {
 export function createExpense(input: CreateExpense) {
   return apiRequest<Expense>('/api/expenses', 'POST', input);
 }
-export function updateExpense(id: string, input: Partial<ExpenseInput>) {
+export function updateExpense(id: string, input: Partial<ExpenseInput> & Versioned) {
   return apiRequest<Expense>(`/api/expenses/${encodeURIComponent(id)}`, 'PATCH', input);
 }
 export function deleteExpense(id: string) {

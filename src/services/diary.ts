@@ -1,4 +1,4 @@
-import { apiRequest } from '@/lib/api';
+import { apiRequest, type Versioned } from '@/lib/api';
 import type { Place } from '@/services/places';
 import type { Insert, DiaryEntry } from '@/types/models';
 
@@ -17,7 +17,7 @@ export function listDiaryEntries(tripId?: string, limit = 20, offset = 0) {
 export function createDiaryEntry(input: CreateDiaryEntry) {
   return apiRequest<DiaryEntry>('/api/diary-entries', 'POST', input);
 }
-export function updateDiaryEntry(id: string, input: UpdateDiaryEntry) {
+export function updateDiaryEntry(id: string, input: UpdateDiaryEntry & Versioned) {
   return apiRequest<DiaryEntry>(`/api/diary-entries/${encodeURIComponent(id)}`, 'PATCH', input);
 }
 export function deleteDiaryEntry(id: string) {

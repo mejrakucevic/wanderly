@@ -7,7 +7,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { apiBaseUrl } from '@/lib/api';
+import { apiBaseUrl, isEditConflict } from '@/lib/api';
 import { useAuth } from '@/providers/auth-provider';
 import * as activitiesApi from '@/services/activities';
 import * as citiesApi from '@/services/cities';
@@ -111,14 +111,28 @@ export function useTravelData() {
   };
 }
 
+/**
+ * Runs an edit. When someone changed the same thing meanwhile (another tab, a trip member), the
+ * server refuses it: the latest data is loaded, and the message says how to continue.
+ */
+async function edit<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (cause) {
+    if (!isEditConflict(cause)) throw cause;
+    if (state.userId) void loadTravelData(state.userId);
+    throw new Error('Someone changed this in the meantime (in another tab or a trip member). The latest version is loaded now: close this form, open it again and make your change there.');
+  }
+}
+
 export const tripActions = {
   async create(input: tripsApi.CreateTrip) {
     const trip = await tripsApi.createTrip(input);
     setState((s) => ({ ...s, trips: [trip, ...s.trips] }));
     return trip;
   },
-  async update(id: string, input: tripsApi.UpdateTrip) {
-    const trip = await tripsApi.updateTrip(id, input);
+  async update(id: string, input: tripsApi.UpdateTrip, version?: string) {
+    const trip = await edit(() => tripsApi.updateTrip(id, { ...input, expected_updated_at: version }));
     setState((s) => ({ ...s, trips: s.trips.map((t) => (t.id === id ? trip : t)) }));
     return trip;
   },
@@ -141,8 +155,8 @@ export const entryActions = {
     setState((s) => ({ ...s, entries: [entry, ...s.entries] }));
     return entry;
   },
-  async update(id: string, input: diaryApi.UpdateDiaryEntry) {
-    const entry = await diaryApi.updateDiaryEntry(id, input);
+  async update(id: string, input: diaryApi.UpdateDiaryEntry, version?: string) {
+    const entry = await edit(() => diaryApi.updateDiaryEntry(id, { ...input, expected_updated_at: version }));
     setState((s) => ({ ...s, entries: s.entries.map((e) => (e.id === id ? entry : e)) }));
     return entry;
   },
@@ -178,8 +192,8 @@ export const activityActions = {
     setState((s) => ({ ...s, activities: [...s.activities, activity] }));
     return activity;
   },
-  async update(id: string, input: Partial<activitiesApi.ActivityInput>) {
-    const activity = await activitiesApi.updateActivity(id, input);
+  async update(id: string, input: Partial<activitiesApi.ActivityInput>, version?: string) {
+    const activity = await edit(() => activitiesApi.updateActivity(id, { ...input, expected_updated_at: version }));
     setState((s) => ({ ...s, activities: s.activities.map((a) => (a.id === id ? activity : a)) }));
     return activity;
   },
@@ -195,8 +209,8 @@ export const expenseActions = {
     setState((s) => ({ ...s, expenses: [expense, ...s.expenses] }));
     return expense;
   },
-  async update(id: string, input: Partial<expensesApi.ExpenseInput>) {
-    const expense = await expensesApi.updateExpense(id, input);
+  async update(id: string, input: Partial<expensesApi.ExpenseInput>, version?: string) {
+    const expense = await edit(() => expensesApi.updateExpense(id, { ...input, expected_updated_at: version }));
     setState((s) => ({ ...s, expenses: s.expenses.map((e) => (e.id === id ? expense : e)) }));
     return expense;
   },

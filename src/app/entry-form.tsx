@@ -60,6 +60,7 @@ function EntryForm() {
   const { profile } = useProfile();
   // Read optional values outside callbacks: the React Compiler turns `x?.id` inside them into `x.id`.
   const existingId = existing?.id ?? null;
+  const version = existing?.updated_at;
   const near = middleOf([...activities.filter((a) => a.trip_id === selectedTrip).map((a) => asPlace(a.place)), ...entries.filter((e) => e.trip_id === selectedTrip && e.id !== existingId).map((e) => asPlace(e.place))]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -113,7 +114,7 @@ function EntryForm() {
     setSaveError(null);
     try {
       if (existing) {
-        const updated = await entryActions.update(existing.id, input);
+        const updated = await entryActions.update(existing.id, input, version);
         await savePhotos(existing.id, updated.trip_id);
         goBack({ pathname: '/entry/[id]', params: { id: existing.id } });
       } else {

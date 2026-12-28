@@ -57,6 +57,7 @@ function ActivityForm() {
   // Rank places near the trip's other pins first.
   const nearTripId = trip?.id ?? null;
   const existingId = existing?.id ?? null;
+  const version = existing?.updated_at;
   const near = middleOf(activities.filter((a) => a.trip_id === nearTripId && a.id !== existingId).map((a) => asPlace(a.place)));
   const [errors, setErrors] = useState<{ title?: string; cost?: string; date?: string }>({});
   const [saving, setSaving] = useState(false);
@@ -107,7 +108,7 @@ function ActivityForm() {
     setSaving(true);
     setSaveError(null);
     try {
-      if (existing) await activityActions.update(existing.id, input);
+      if (existing) await activityActions.update(existing.id, input, version);
       else await activityActions.create({ ...input, trip_id: trip.id });
       goBack(trip ? { pathname: '/trip/[id]', params: { id: trip.id } } : '/trips');
     } catch (cause) {

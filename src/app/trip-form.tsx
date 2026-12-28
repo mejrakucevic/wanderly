@@ -24,6 +24,7 @@ function TripForm() {
   const { trips, activities } = useTravelData();
   const existing = trips.find((t) => t.id === id);
   const existingId = existing?.id;
+  const version = existing?.updated_at;
   const isEdit = Boolean(existing);
 
   const [title, setTitle] = useState(existing?.title ?? '');
@@ -98,7 +99,7 @@ function TripForm() {
     setSaveError(null);
     try {
       if (existing) {
-        await tripActions.update(existing.id, input);
+        await tripActions.update(existing.id, input, version);
         goBack({ pathname: '/trip/[id]', params: { id: existing.id } });
       } else {
         const trip = await tripActions.create(input);
