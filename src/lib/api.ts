@@ -23,8 +23,17 @@ export function resolveApiUrl(configured: string | undefined, devHostUri: string
   return `${parts?.[1] ?? 'http'}://${devHost}${port ? `:${port}` : ''}`;
 }
 
+/**
+ * The dev server's address. On a phone Expo gives it; in a browser the page itself was served by
+ * the dev server, so its address is the page's (e.g. localhost:8081 on the laptop).
+ */
+function devServerHost() {
+  if (typeof window !== 'undefined' && window.location?.host) return window.location.host;
+  return Constants?.expoConfig?.hostUri;
+}
+
 /** The API address in use; shown in "can't reach the server" messages. */
-export const apiBaseUrl = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, Constants?.expoConfig?.hostUri);
+export const apiBaseUrl = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, devServerHost());
 const baseUrl = apiBaseUrl;
 
 export class ApiRequestError extends Error {
