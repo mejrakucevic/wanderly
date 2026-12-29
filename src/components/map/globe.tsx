@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -77,24 +77,52 @@ export function Globe({ width, height, centerY, focusArea, visited, wishlist, do
   const still = useSharedValue(reduceMotion);
   const maxZoom = useSharedValue(MAX_ZOOM);
 
+  // The parent hands over new Sets and arrays on every render. Text keys make the expensive work
+  // below happen only when the countries or cities really change.
+  const visitedKey = [...visited].sort().join(',');
+  const wishlistKey = [...wishlist].sort().join(',');
+  const dotsKey = dots.join(',');
+  const citiesKey = cities.map((city) => `${city.longitude},${city.latitude},${city.status}`).join('|');
+
   // Grouped by color, so the whole Earth is a few paths instead of one per country.
-  const groups = (() => {
+  const groups = useMemo(() => {
+    const been = new Set(visitedKey.split(',').filter(Boolean));
+    const wished = new Set(wishlistKey.split(',').filter(Boolean));
     const land: number[][][] = [];
-    const been: number[][][] = [];
+    const visitedRings: number[][][] = [];
     const wanted: number[][][] = [];
     const chosen: number[][][] = [];
     for (const shape of WORLD_SHAPES) {
-      const target = shape.c && visited.has(shape.c) ? been : shape.c && wishlist.has(shape.c) ? wanted : land;
+      const target = shape.c && been.has(shape.c) ? visitedRings : shape.c && wished.has(shape.c) ? wanted : land;
       for (const polygon of shape.p) target.push(...polygon);
       if (shape.c && shape.c === focus) for (const polygon of shape.p) chosen.push(polygon[0]);
     }
-    return { land: prepareRings(land), been: prepareRings(been), wanted: prepareRings(wanted), chosen: prepareRings(chosen) };
-  })();
-  const pins = dots.flatMap((code) => {
-    const position = countryPosition(code);
-    return position ? [{ code, lon: position.longitude, lat: position.latitude, fill: visited.has(code) ? VISITED : WISHLIST }] : [];
-  });
-  const cityPins = cities.map((city) => ({ lon: city.longitude, lat: city.latitude, visited: city.status === 'visited' }));
+    return { land: prepareRings(land), been: prepareRings(visitedRings), wanted: prepareRings(wanted), chosen: prepareRings(chosen) };
+  }, [visitedKey, wishlistKey, focus]);
+  const pins = useMemo(() => {
+    const been = new Set(visitedKey.split(',').filter(Boolean));
+    return dotsKey.split(',').filter(Boolean).flatMap((code) => {
+      const position = countryPosition(code);
+      return position ? [{ code, lon: position.longitude, lat: position.latitude, fill: been.has(code) ? VISITED : WISHLIST }] : [];
+    });
+  }, [dotsKey, visitedKey]);
+  const cityPins = useMemo(() => citiesKey.split('|').filter(Boolean).map((text) => {
+    const [lon, lat, status] = text.split(',');
+    return { lon: Number(lon), lat: Number(lat), visited: status === 'visited' };
+  }), [citiesKey]);
+
+  // The drawing runs on the phone's UI thread. Everything a drawing function uses is copied there
+  // whenever the function is made again (each render): the world's shapes are large, and copying
+  // them five times per render made iOS close the app within seconds. Shared values are copied
+  // once, only when the shapes or pins change.
+  const shapes = useSharedValue(groups);
+  const markers = useSharedValue({ pins, cityPins });
+  useEffect(() => {
+    shapes.set(groups);
+  }, [groups, shapes]);
+  useEffect(() => {
+    markers.set({ pins, cityPins });
+  }, [pins, cityPins, markers]);
 
   // A slow turn while nothing is open and nobody touches it.
   useFrameCallback(({ timeSincePreviousFrame }) => {
@@ -186,10 +214,10 @@ export function Globe({ width, height, centerY, focusArea, visited, wishlist, do
 
   // Every animated prop reads the shared values itself: Reanimated only redraws for values read
   // directly inside it, not through a helper.
-  const landProps = useAnimatedProps(() => ({ d: globePath(groups.land, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
-  const beenProps = useAnimatedProps(() => ({ d: globePath(groups.been, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
-  const wantedProps = useAnimatedProps(() => ({ d: globePath(groups.wanted, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
-  const chosenProps = useAnimatedProps(() => ({ d: globePath(groups.chosen, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
+  const landProps = useAnimatedProps(() => ({ d: globePath(shapes.get().land, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
+  const beenProps = useAnimatedProps(() => ({ d: globePath(shapes.get().been, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
+  const wantedProps = useAnimatedProps(() => ({ d: globePath(shapes.get().wanted, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
+  const chosenProps = useAnimatedProps(() => ({ d: globePath(shapes.get().chosen, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
   const lineProps = useAnimatedProps(() => ({ d: globePath(LINES, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get(), false) }));
   const dotsPath = (kind: string, centerLon: number, centerLat: number, scale: number, middleY: number) => {
     'worklet';
@@ -198,7 +226,7 @@ export function Globe({ width, height, centerY, focusArea, visited, wishlist, do
     const circle = (x: number, y: number, size: number) => `M${x - size} ${y}a${size} ${size} 0 1 0 ${size * 2} 0a${size} ${size} 0 1 0 ${-size * 2} 0`;
     if (kind === 'city-visited' || kind === 'city-wanted') {
       const size = Math.min(4, 1.2 + scale * 0.25);
-      for (const city of cityPins) {
+      for (const city of markers.get().cityPins) {
         if (city.visited !== (kind === 'city-visited')) continue;
         const point = globePoint(city.lon, city.lat, centerLon, centerLat, r, cx, middleY);
         if (point) d += circle(point.x, point.y, size);
@@ -206,7 +234,7 @@ export function Globe({ width, height, centerY, focusArea, visited, wishlist, do
       return d;
     }
     const size = 3.2 * Math.min(2, scale);
-    for (const pin of pins) {
+    for (const pin of markers.get().pins) {
       if (pin.fill !== kind) continue;
       const point = globePoint(pin.lon, pin.lat, centerLon, centerLat, r, cx, middleY);
       if (point) d += circle(point.x, point.y, size);
