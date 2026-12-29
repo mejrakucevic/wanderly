@@ -16,6 +16,7 @@ async function load(path, stubs) {
 const notifications = await load('lib/notifications.ts', {
   'expo-notifications': { setNotificationHandler() {}, AndroidImportance: {}, SchedulableTriggerInputTypes: {} },
   'react-native': { Platform: { OS: 'web' } },
+  'expo-constants': { default: { executionEnvironment: 'storeClient' }, ExecutionEnvironment: { StoreClient: 'storeClient' } },
 });
 const updates = await load('services/updates.ts', { '@/lib/api': {} });
 

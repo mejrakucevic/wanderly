@@ -3,13 +3,21 @@
  * Expo Go): reminders before a trip starts, and a note when friends added something to one of your
  * trips (found when the app checks for updates). Nothing here runs on the web.
  */
-import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import type * as NotificationsModule from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import type { Trip } from '@/types/models';
 
-const IS_PHONE = Platform.OS !== 'web';
+/**
+ * Phone notifications run only in an installed build of Wanderly. In Expo Go (the "store client")
+ * they are off, and the native module is not even loaded: there the app closed right after
+ * notifications were allowed. The Updates screen and its bell work everywhere.
+ */
+export const remindersAvailable = Platform.OS !== 'web' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+const IS_PHONE = remindersAvailable;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const Notifications: typeof NotificationsModule = IS_PHONE ? require('expo-notifications') : (null as never);
 /** Days before a trip to remind you, with what to say. */
 const REMINDERS = [
   { days: 30, title: (trip: string) => `${trip} is in 30 days ✈️`, body: 'Time to plan: add places to see and things to pack.' },
@@ -38,7 +46,7 @@ export function notificationsAllowed(): Promise<boolean> {
   permission ??= (async () => {
     try {
       if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('default', { name: 'Trips and friends', importance: AndroidImportance.DEFAULT });
+        await Notifications.setNotificationChannelAsync('default', { name: 'Trips and friends', importance: Notifications.AndroidImportance.DEFAULT });
       }
       const current = await Notifications.getPermissionsAsync();
       if (current.granted) return true;
@@ -126,7 +134,7 @@ export async function notifyNow(title: string, body: string, data: Record<string
 /** Calls `open` with the trip of a notification you tap (also one that started the app). */
 export function onNotificationOpened(open: (tripId: string) => void) {
   if (!IS_PHONE) return () => {};
-  const handle = (response: Notifications.NotificationResponse | null) => {
+  const handle = (response: NotificationsModule.NotificationResponse | null) => {
     const tripId = response?.notification.request.content.data?.tripId;
     if (typeof tripId === 'string') open(tripId);
   };

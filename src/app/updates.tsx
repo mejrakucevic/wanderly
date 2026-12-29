@@ -10,6 +10,7 @@ import { Spacing } from '@/constants/theme';
 import { markUpdatesSeen, refreshUpdates, useUpdates } from '@/data/updates-store';
 import { useTheme } from '@/hooks/use-theme';
 import { describeUpdate, type TripUpdate } from '@/services/updates';
+import { remindersAvailable } from '@/lib/notifications';
 
 const ICONS = { entry: 'diary', plan: 'calendar', expense: 'wallet', payback: 'wallet', member: 'profile', capsule: 'clock' } as const;
 
@@ -31,7 +32,7 @@ export default function UpdatesScreen() {
       <View>
         {items.map((item, index) => <Row key={`${item.kind}-${item.item_id ?? item.actor.id}-${index}`} item={item} isNew={item.created_at > (newSince ?? '')} />)}
       </View>
-      <ThemedText type="small" themeColor="textSecondary">Updates from the last two weeks. Reminders arrive 30, 10 and 1 day before a trip.</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">Updates from the last two weeks. {remindersAvailable ? 'Reminders arrive 30, 10 and 1 day before a trip.' : 'Phone notifications and trip reminders work in the installed app, not in Expo Go.'}</ThemedText>
     </Screen>
   );
 }
