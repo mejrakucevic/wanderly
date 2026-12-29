@@ -27,18 +27,39 @@ if (IS_PHONE) {
   });
 }
 
-let channelReady = false;
-/** Asks for permission once (when it can still be asked); true when notifications may be shown. */
-export async function notificationsAllowed() {
+/**
+ * One permission check for the whole app run. Several parts of the app want notifications at start
+ * (trip reminders, friends' updates); asking Android for the permission several times at once can
+ * close the app, so they all share this one request, and it is asked at most once per run.
+ */
+let permission: Promise<boolean> | null = null;
+export function notificationsAllowed(): Promise<boolean> {
+  if (!IS_PHONE) return Promise.resolve(false);
+  permission ??= (async () => {
+    try {
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('default', { name: 'Trips and friends', importance: AndroidImportance.DEFAULT });
+      }
+      const current = await Notifications.getPermissionsAsync();
+      if (current.granted) return true;
+      if (!current.canAskAgain) return false;
+      return (await Notifications.requestPermissionsAsync()).granted;
+    } catch {
+      return false;
+    }
+  })();
+  return permission;
+}
+
+/** True only when notifications were already allowed; never asks (for background checks). */
+async function alreadyAllowed() {
   if (!IS_PHONE) return false;
-  if (Platform.OS === 'android' && !channelReady) {
-    await Notifications.setNotificationChannelAsync('default', { name: 'Trips and friends', importance: AndroidImportance.DEFAULT });
-    channelReady = true;
+  if (permission) return permission;
+  try {
+    return (await Notifications.getPermissionsAsync()).granted;
+  } catch {
+    return false;
   }
-  const current = await Notifications.getPermissionsAsync();
-  if (current.granted) return true;
-  if (!current.canAskAgain) return false;
-  return (await Notifications.requestPermissionsAsync()).granted;
 }
 
 /** The moments to remind you of a trip: `days` before it starts, at 9:00, only those still ahead. */
@@ -48,13 +69,37 @@ export function reminderTimes(startDate: string, now = new Date()) {
     .filter((reminder) => reminder.at > now);
 }
 
-/** Schedules reminders for your upcoming trips and removes those of trips that changed or are gone. */
-export async function syncTripReminders(trips: Trip[]) {
-  if (!IS_PHONE || !(await notificationsAllowed())) return;
+/**
+ * Schedules reminders for your upcoming trips and removes those of trips that changed or are gone.
+ * Runs one at a time: when trips change during a run, the newest list is synced right after.
+ */
+let syncing: Promise<void> | null = null;
+let nextTrips: Trip[] | null = null;
+export function syncTripReminders(trips: Trip[]): Promise<void> {
+  nextTrips = trips;
+  syncing ??= (async () => {
+    try {
+      while (nextTrips) {
+        const latest = nextTrips;
+        nextTrips = null;
+        await syncOnce(latest).catch(() => {});
+      }
+    } finally {
+      syncing = null;
+    }
+  })();
+  return syncing;
+}
+
+async function syncOnce(trips: Trip[]) {
+  if (!IS_PHONE) return;
   const wanted = trips
     .flatMap((trip) => reminderTimes(trip.start_date).map((reminder) => ({ trip, reminder, id: `trip-${trip.id}-${trip.start_date}-${reminder.days}` })))
     .sort((a, b) => a.reminder.at.getTime() - b.reminder.at.getTime())
     .slice(0, MAX_REMINDERS);
+  // Ask for permission only once there is something to remind you of (not on every app start).
+  if (wanted.length && !(await notificationsAllowed())) return;
+  if (!wanted.length && !(await alreadyAllowed())) return;
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   const have = new Set(scheduled.map((request) => request.identifier));
   for (const request of scheduled) {
@@ -74,8 +119,8 @@ export async function syncTripReminders(trips: Trip[]) {
 
 /** Shows a notification right away (friends' updates). */
 export async function notifyNow(title: string, body: string, data: Record<string, string>) {
-  if (!IS_PHONE || !(await notificationsAllowed())) return;
-  await Notifications.scheduleNotificationAsync({ content: { title, body, data }, trigger: null });
+  if (!(await alreadyAllowed())) return;
+  await Notifications.scheduleNotificationAsync({ content: { title, body, data }, trigger: null }).catch(() => {});
 }
 
 /** Calls `open` with the trip of a notification you tap (also one that started the app). */
@@ -85,7 +130,7 @@ export function onNotificationOpened(open: (tripId: string) => void) {
     const tripId = response?.notification.request.content.data?.tripId;
     if (typeof tripId === 'string') open(tripId);
   };
-  void Notifications.getLastNotificationResponseAsync().then(handle);
+  void Notifications.getLastNotificationResponseAsync().then(handle, () => {});
   const subscription = Notifications.addNotificationResponseReceivedListener(handle);
   return () => subscription.remove();
 }
