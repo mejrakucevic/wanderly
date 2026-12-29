@@ -10,11 +10,12 @@ import { Platform } from 'react-native';
 import type { Trip } from '@/types/models';
 
 /**
- * Phone notifications run only in an installed build of Wanderly. In Expo Go (the "store client")
- * they are off, and the native module is not even loaded: there the app closed right after
- * notifications were allowed. The Updates screen and its bell work everywhere.
+ * Phone notifications run in the installed app and in Expo Go on iPhone. Expo Go on Android no
+ * longer has them, so there the native module is not even loaded. The Updates screen and its bell
+ * work everywhere.
  */
-export const remindersAvailable = Platform.OS !== 'web' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+export const remindersAvailable =
+  Platform.OS === 'ios' || (Platform.OS === 'android' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient);
 const IS_PHONE = remindersAvailable;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const Notifications: typeof NotificationsModule = IS_PHONE ? require('expo-notifications') : (null as never);
@@ -57,6 +58,14 @@ export function notificationsAllowed(): Promise<boolean> {
     }
   })();
   return permission;
+}
+
+/**
+ * Asks a signed-in user once, shortly after the app opens, so a new account gets the question right
+ * away and not only once a trip comes close. Shares the single request above.
+ */
+export function askForNotifications(): Promise<boolean> {
+  return notificationsAllowed();
 }
 
 /** True only when notifications were already allowed; never asks (for background checks). */
