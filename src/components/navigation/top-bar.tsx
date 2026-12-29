@@ -4,24 +4,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { AppIcon } from '@/components/ui/app-icon';
-import { UserAvatar } from '@/components/ui/user-avatar';
 import { Radius, Spacing } from '@/constants/theme';
 import { useUpdates } from '@/data/updates-store';
 import { useTheme } from '@/hooks/use-theme';
-
-/** Your profile photo (or initial); opens your profile. */
-export function ProfileAvatar() {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Your profile"
-      onPress={() => router.push('/profile')}
-      hitSlop={6}
-      style={({ pressed }) => pressed && { opacity: 0.8, transform: [{ scale: 0.95 }] }}>
-      <UserAvatar size={SIZE} />
-    </Pressable>
-  );
-}
 
 /** Pill that opens search for countries (and, later, cities). */
 export function SearchPill({ label = 'Search countries', target = 'map' }: { label?: string; target?: 'map' | 'explore' }) {
@@ -39,8 +24,8 @@ export function SearchPill({ label = 'Search countries', target = 'map' }: { lab
 }
 
 /**
- * Top of every tab: your avatar on the left, then a title (or the search pill) and an optional
- * button on the right. `transparent` lets the map show through.
+ * Top of every tab: a title (or the search pill), the updates bell and an optional button on the
+ * right. Your profile is the last tab of the bottom menu. `transparent` lets the map show through.
  */
 export function TopBar({ title, search = false, action, transparent = false }: {
   title?: string;
@@ -52,7 +37,6 @@ export function TopBar({ title, search = false, action, transparent = false }: {
   const theme = useTheme();
   return (
     <View style={[styles.bar, !transparent && { backgroundColor: theme.bar }]}>
-      <ProfileAvatar />
       <View style={styles.middle}>
         {search ? <SearchPill target={search === 'explore' ? 'explore' : 'map'} label={search === 'explore' ? 'Search countries to explore' : undefined} /> : null}
         {title ? <ThemedText accessibilityRole="header" numberOfLines={1} style={styles.title}>{title}</ThemedText> : null}
@@ -103,8 +87,8 @@ const SIZE = 52;
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
-  middle: { flex: 1, alignItems: 'center' },
-  title: { fontSize: 24, lineHeight: 32, fontWeight: '700' },
+  middle: { flex: 1 },
+  title: { fontSize: 28, lineHeight: 34, fontWeight: '800' },
   badge: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   badgeText: { color: '#FFFFFF', fontSize: 11, lineHeight: 14, fontWeight: '800' },
   search: {

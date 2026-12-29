@@ -72,8 +72,8 @@ export const Spacing = {
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-/** Room to leave below scrolling content so the floating tab bar does not cover it. */
-export const FloatingTabBarSpace = 110;
+/** Height of the bottom menu, without the safe area below it (the home indicator). */
+export const TabBarHeight = 58;
 export const MaxContentWidth = 800;
 
 export const Radius = { small: 12, card: 24, pill: 999 } as const;

@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 
-import { FloatingTabBar } from '@/components/navigation/floating-tab-bar';
+import { TabBar } from '@/components/navigation/tab-bar';
 import { UpdatesWatcher } from '@/components/updates-watcher';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -10,13 +10,13 @@ export default function AppTabs() {
     <>
     <UpdatesWatcher />
     <Tabs
-      tabBar={(props) => <FloatingTabBar {...props} />}
+      tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: theme.background } }}>
-      <Tabs.Screen name="index" options={{ title: 'Map' }} />
-      <Tabs.Screen name="passport" options={{ title: 'Passport' }} />
+      <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="explore" options={{ title: 'Explore' }} />
       <Tabs.Screen name="trips" options={{ title: 'Trips' }} />
-      <Tabs.Screen name="friends" options={{ title: 'Friends' }} />
+      {/* Your passport, friends and settings. */}
+      <Tabs.Screen name="passport" options={{ title: 'Profile' }} />
     </Tabs>
     </>
   );

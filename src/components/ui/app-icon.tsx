@@ -3,6 +3,12 @@ import type { ComponentProps } from 'react';
 
 const icons = {
   map: { ios: 'map', android: 'map', web: 'map' },
+  // The bottom menu: solid shapes, colored when chosen.
+  'tab-home': { ios: 'house.fill', android: 'home', web: 'home' },
+  'tab-explore': { ios: 'safari.fill', android: 'explore', web: 'explore' },
+  'tab-trips': { ios: 'suitcase.rolling.fill', android: 'luggage', web: 'luggage' },
+  'tab-profile': { ios: 'person.fill', android: 'person', web: 'person' },
+  settings: { ios: 'gearshape', android: 'settings', web: 'settings' },
   trips: { ios: 'suitcase.rolling', android: 'luggage', web: 'luggage' },
   diary: { ios: 'book.closed', android: 'menu_book', web: 'menu_book' },
   profile: { ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' },

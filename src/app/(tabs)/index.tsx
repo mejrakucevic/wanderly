@@ -9,7 +9,7 @@ import { CountrySheet } from '@/components/map/country-sheet';
 import { TopBar, TopBarButton } from '@/components/navigation/top-bar';
 import { ThemedText } from '@/components/themed-text';
 import { AppIcon } from '@/components/ui/app-icon';
-import { FloatingTabBarSpace, Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing, TabBarHeight } from '@/constants/theme';
 import { hasOutline } from '@/constants/world';
 import { useTravelData } from '@/data/travel-store';
 import { useCurrentCountry } from '@/hooks/use-current-country';
@@ -48,7 +48,7 @@ export default function MapScreen() {
 
   const visited = new Set(countries.filter((c) => c.status === 'visited').map((c) => c.country_code));
   const wishlist = new Set(countries.filter((c) => c.status === 'wishlist').map((c) => c.country_code));
-  const bottom = FloatingTabBarSpace + safe.bottom / 2;
+  const bottom = TabBarHeight + Math.max(safe.bottom, Spacing.two) + Spacing.two;
   // A low panel, so most of the screen still shows the country on the globe.
   const sheetHeight = Math.min(330, height * 0.4) + bottom;
   // The globe sits between the legend and the buttons at the bottom.
@@ -87,7 +87,7 @@ export default function MapScreen() {
       </View>
 
       {selected ? (
-        // The panel reaches the bottom of the screen; its content stops above the floating tab bar.
+        // The panel reaches the bottom of the screen; its content stops above the bottom menu.
         <Animated.View key={selected} entering={FadeInDown.duration(220).easing(Easing.out(Easing.quad))} exiting={FadeOutDown.duration(160)} style={styles.sheet}>
           <CountrySheet code={selected} onClose={() => setSelected(null)} maxHeight={sheetHeight} bottomInset={bottom} />
         </Animated.View>

@@ -1,10 +1,10 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TopBar } from '@/components/navigation/top-bar';
-import { FloatingTabBarSpace, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, TabBarHeight } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type Props = PropsWithChildren<{
@@ -17,16 +17,17 @@ type Props = PropsWithChildren<{
   refreshing?: boolean;
 }>;
 
-/** Layout for the tabs: a fixed top bar, then scrolling content that stays clear of the floating tab bar. */
+/** Layout for the tabs: a fixed top bar, then scrolling content that stays clear of the bottom menu. */
 export function TabScreen({ title, search, action, onRefresh, refreshing = false, children }: Props) {
   const theme = useTheme();
+  const bottom = TabBarHeight + Math.max(useSafeAreaInsets().bottom, Spacing.two) + Spacing.four;
   return (
     <View style={[styles.page, { backgroundColor: theme.background }]}>
       <SafeAreaView edges={['top', 'left', 'right']} style={{ backgroundColor: theme.bar }}>
         <TopBar title={title} search={search} action={action} />
       </SafeAreaView>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: bottom }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} /> : undefined}>
         <Animated.View entering={FadeIn.duration(250)} style={styles.content}>{children}</Animated.View>
@@ -37,6 +38,6 @@ export function TabScreen({ title, search, action, onRefresh, refreshing = false
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  scroll: { flexGrow: 1, padding: Spacing.three, paddingBottom: FloatingTabBarSpace + Spacing.four, alignItems: 'center' },
+  scroll: { flexGrow: 1, padding: Spacing.three, alignItems: 'center' },
   content: { width: '100%', maxWidth: MaxContentWidth, gap: Spacing.four },
 });

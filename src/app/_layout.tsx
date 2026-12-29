@@ -41,6 +41,7 @@ function RootNavigator() {
         <Stack.Screen name="updates" />
         <Stack.Screen name="story/[id]" options={{ animation: 'fade' }} />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="friends" />
         <Stack.Screen name="person/[id]" />
         <Stack.Screen name="explore/country/[code]" />
         <Stack.Screen name="explore/place/[title]" />

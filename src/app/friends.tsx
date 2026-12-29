@@ -2,8 +2,6 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { TabScreen } from '@/components/navigation/tab-screen';
-import { TopBarButton } from '@/components/navigation/top-bar';
 import { FeedView } from '@/components/social/feed-view';
 import { PeopleView } from '@/components/social/people-view';
 import { ThemedText } from '@/components/themed-text';
@@ -12,6 +10,8 @@ import { AppIcon } from '@/components/ui/app-icon';
 import { Card } from '@/components/ui/card';
 import { DataStatus } from '@/components/ui/data-status';
 import { EmptyState } from '@/components/ui/empty-state';
+import { IconButton } from '@/components/ui/icon-button';
+import { Screen } from '@/components/ui/screen';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Stagger } from '@/components/ui/stagger';
 import { Radius, Spacing } from '@/constants/theme';
@@ -28,7 +28,10 @@ const VIEWS = [
   { value: 'buddies', label: 'Travel buddies' },
 ] as const;
 
-/** The Wanderly feed, finding people, and the people you travel with (everyone in your shared trips). */
+/**
+ * The Wanderly feed, finding people, and the people you travel with (everyone in your shared trips).
+ * Opened from your profile.
+ */
 export default function FriendsScreen() {
   const myId = useAuth().session?.user.id;
   const travel = useTravelData();
@@ -41,10 +44,11 @@ export default function FriendsScreen() {
   };
 
   return (
-    <TabScreen
+    <Screen
+      showBack
       title="Friends"
       action={view === 'feed' && travel.trips.length > 0
-        ? <TopBarButton icon="edit" label="Write a post" onPress={() => router.push({ pathname: '/entry-form', params: { post: '1' } })} />
+        ? <IconButton icon="edit" label="Write a post" onPress={() => router.push({ pathname: '/entry-form', params: { post: '1' } })} />
         : undefined}
       onRefresh={reload}
       refreshing={isLoading && friends.length > 0}>
@@ -75,7 +79,7 @@ export default function FriendsScreen() {
       ) : null}
       </>
       ) : null}
-    </TabScreen>
+    </Screen>
   );
 }
 

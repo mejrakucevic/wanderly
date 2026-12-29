@@ -23,7 +23,10 @@ const PREVIEW_COUNT = 5;
 /** The page content starts appearing while the cover is still opening. */
 const CONTENT_DELAY = 450;
 
-/** Your travel passport: the countries you have been to on a world map, with totals per continent. */
+/**
+ * Your profile: your travel passport (the countries you have been to on a world map, with totals per
+ * continent), the way to your friends, and settings.
+ */
 export default function PassportScreen() {
   const theme = useTheme();
   const { countries, cities, status, error, isLoading, reload } = useTravelData();
@@ -52,13 +55,33 @@ export default function PassportScreen() {
   return (
     <View style={styles.page}>
     <TabScreen
-      title="Passport"
-      action={<TopBarButton icon="share" label="Share your passport" onPress={share} />}
+      title="Profile"
+      action={(
+        <>
+          <TopBarButton icon="share" label="Share your passport" onPress={share} />
+          <TopBarButton icon="settings" label="Settings and account" onPress={() => router.push('/profile')} />
+        </>
+      )}
       onRefresh={reload}
       refreshing={status === 'loading' && !isLoading}>
       <DataStatus isLoading={isLoading} error={error} onRetry={reload} />
 
       {appear(<IdentityPage countries={visited.length} continents={continentsVisited} cities={visitedCities.length} />)}
+
+      {appear(
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Friends: feed, people and travel buddies"
+          onPress={() => router.push('/friends')}
+          style={({ pressed }) => [styles.link, { borderColor: theme.border }, pressed && { opacity: 0.7 }]}>
+          <AppIcon name="people" color={theme.primary} size={24} />
+          <View style={styles.flex}>
+            <ThemedText style={styles.linkTitle}>Friends</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">Feed, people and travel buddies</ThemedText>
+          </View>
+          <AppIcon name="chevron" color={theme.textSecondary} size={18} />
+        </Pressable>,
+      )}
 
       {appear(
         <WorldSvg
@@ -216,6 +239,11 @@ const styles = StyleSheet.create({
   continent: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   continentName: { width: 110, fontSize: 16 },
   flex: { flex: 1 },
+  link: {
+    flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 64,
+    borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  linkTitle: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
   count: { width: 48, textAlign: 'right' },
   percent: { width: 44, textAlign: 'right' },
 });
