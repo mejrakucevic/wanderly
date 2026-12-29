@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -18,7 +18,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { countryPosition } from '@/constants/countries';
 import { countryAt, WORLD_SHAPES } from '@/constants/world';
 import { useTheme } from '@/hooks/use-theme';
-import { countryReach, globeInvert, globePath, globePoint, graticule, nearestLon, prepareRings, radiusToFit, shapeCenter, starField } from '@/utils/globe';
+import { countryReach, dotPath, globeInvert, globePath, globePoint, graticule, nearestLon, prepareRings, radiusToFit, shapeCenter, starField } from '@/utils/globe';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -27,12 +27,6 @@ const VISITED = '#F2994A';
 const WISHLIST = '#F59AC6';
 const LAND = '#4A3566';
 const LINES = prepareRings(graticule());
-/**
- * The slow turn by itself only in the browser. On a phone every turned frame redraws the whole
- * world map several times through the native view tree, and iOS closed the app after a few seconds
- * of it; there the globe moves when you drag it.
- */
-const AUTO_SPIN = Platform.OS === 'web';
 const MIN_ZOOM = 0.75;
 const MAX_ZOOM = 2.4;
 /** Pinching can go this far into a country you are looking at. */
@@ -80,7 +74,7 @@ export function Globe({ width, height, centerY, focusArea, visited, wishlist, do
   const touching = useSharedValue(false);
   const pinchStart = useSharedValue(1);
   // Read by the spin on the UI thread, which keeps the values it started with.
-  const still = useSharedValue(reduceMotion || !AUTO_SPIN);
+  const still = useSharedValue(reduceMotion);
   const maxZoom = useSharedValue(MAX_ZOOM);
 
   // The parent hands over new Sets and arrays on every render. Text keys make the expensive work
@@ -138,7 +132,7 @@ export function Globe({ width, height, centerY, focusArea, visited, wishlist, do
 
   // Fly to the open country, or back out to the whole Earth.
   useEffect(() => {
-    still.set(reduceMotion || Boolean(focus) || !AUTO_SPIN);
+    still.set(reduceMotion || Boolean(focus));
     const duration = reduceMotion ? 0 : 900;
     const move = { duration, easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.Never };
     if (!focus) {
@@ -225,17 +219,18 @@ export function Globe({ width, height, centerY, focusArea, visited, wishlist, do
   const wantedProps = useAnimatedProps(() => ({ d: globePath(shapes.get().wanted, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
   const chosenProps = useAnimatedProps(() => ({ d: globePath(shapes.get().chosen, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get()) }));
   const lineProps = useAnimatedProps(() => ({ d: globePath(LINES, lon.get(), lat.get(), baseRadius * zoom.get() * fit.get(), cx, cy.get(), false) }));
+  // Helpers it calls must be worklets from another file: React Compiler moves a function written
+  // inside it out into a plain one, which the UI thread on a phone refuses to call.
   const dotsPath = (kind: string, centerLon: number, centerLat: number, scale: number, middleY: number) => {
     'worklet';
     let d = '';
     const r = baseRadius * scale;
-    const circle = (x: number, y: number, size: number) => `M${x - size} ${y}a${size} ${size} 0 1 0 ${size * 2} 0a${size} ${size} 0 1 0 ${-size * 2} 0`;
     if (kind === 'city-visited' || kind === 'city-wanted') {
       const size = Math.min(4, 1.2 + scale * 0.25);
       for (const city of markers.get().cityPins) {
         if (city.visited !== (kind === 'city-visited')) continue;
         const point = globePoint(city.lon, city.lat, centerLon, centerLat, r, cx, middleY);
-        if (point) d += circle(point.x, point.y, size);
+        if (point) d += dotPath(point.x, point.y, size);
       }
       return d;
     }
@@ -243,7 +238,7 @@ export function Globe({ width, height, centerY, focusArea, visited, wishlist, do
     for (const pin of markers.get().pins) {
       if (pin.fill !== kind) continue;
       const point = globePoint(pin.lon, pin.lat, centerLon, centerLat, r, cx, middleY);
-      if (point) d += circle(point.x, point.y, size);
+      if (point) d += dotPath(point.x, point.y, size);
     }
     return d;
   };

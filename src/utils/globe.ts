@@ -73,6 +73,12 @@ export function globePath(rings: GlobeRing[], centerLon: number, centerLat: numb
   return d;
 }
 
+/** SVG path of a round dot of radius `size` at (`x`, `y`). */
+export function dotPath(x: number, y: number, size: number) {
+  'worklet';
+  return `M${x - size} ${y}a${size} ${size} 0 1 0 ${size * 2} 0a${size} ${size} 0 1 0 ${-size * 2} 0`;
+}
+
 /** Where a point lands on screen, or null when it is on the far side. */
 export function globePoint(lon: number, lat: number, centerLon: number, centerLat: number, r: number, cx: number, cy: number) {
   'worklet';

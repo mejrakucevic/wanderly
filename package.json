@@ -58,7 +58,8 @@
     "test:story": "node --test tests/story.test.mjs",
     "test:globe": "node --test tests/globe.test.mjs",
     "test:notifications": "node --test tests/notifications.test.mjs",
-    "test:validate": "node --test tests/validate.test.mjs"
+    "test:validate": "node --test tests/validate.test.mjs",
+    "test:worklets": "node --test tests/worklets.test.mjs"
   },
   "private": true
 }
