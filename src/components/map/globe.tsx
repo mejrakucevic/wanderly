@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -27,6 +27,12 @@ const VISITED = '#F2994A';
 const WISHLIST = '#F59AC6';
 const LAND = '#4A3566';
 const LINES = prepareRings(graticule());
+/**
+ * The slow turn by itself only in the browser. On a phone every turned frame redraws the whole
+ * world map several times through the native view tree, and iOS closed the app after a few seconds
+ * of it; there the globe moves when you drag it.
+ */
+const AUTO_SPIN = Platform.OS === 'web';
 const MIN_ZOOM = 0.75;
 const MAX_ZOOM = 2.4;
 /** Pinching can go this far into a country you are looking at. */
@@ -74,7 +80,7 @@ export function Globe({ width, height, centerY, focusArea, visited, wishlist, do
   const touching = useSharedValue(false);
   const pinchStart = useSharedValue(1);
   // Read by the spin on the UI thread, which keeps the values it started with.
-  const still = useSharedValue(reduceMotion);
+  const still = useSharedValue(reduceMotion || !AUTO_SPIN);
   const maxZoom = useSharedValue(MAX_ZOOM);
 
   // The parent hands over new Sets and arrays on every render. Text keys make the expensive work
@@ -132,7 +138,7 @@ export function Globe({ width, height, centerY, focusArea, visited, wishlist, do
 
   // Fly to the open country, or back out to the whole Earth.
   useEffect(() => {
-    still.set(reduceMotion || Boolean(focus));
+    still.set(reduceMotion || Boolean(focus) || !AUTO_SPIN);
     const duration = reduceMotion ? 0 : 900;
     const move = { duration, easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.Never };
     if (!focus) {
