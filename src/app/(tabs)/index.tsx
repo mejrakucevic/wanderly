@@ -95,18 +95,10 @@ export default function MapScreen() {
         <Animated.View entering={FadeIn.delay(150)} exiting={FadeOut.duration(150)} pointerEvents="box-none" style={[styles.controls, { bottom }]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="My countries"
-            onPress={() => router.push('/countries')}
-            style={({ pressed }) => [styles.pill, { backgroundColor: theme.bar, borderColor: theme.border }, pressed && { opacity: 0.8 }]}>
-            <AppIcon name="globe" color={theme.text} size={24} />
-            <ThemedText style={styles.pillLabel}>Countries</ThemedText>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
             accessibilityLabel="Add a country"
             onPress={() => router.push('/country-picker')}
             style={({ pressed }) => [styles.fab, { backgroundColor: theme.primary }, pressed && { opacity: 0.85 }]}>
-            <AppIcon name="add" color={theme.onPrimary} size={30} />
+            <AppIcon name="add" color={theme.onPrimary} size={24} />
           </Pressable>
         </Animated.View>
       )}
@@ -130,9 +122,7 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', gap: Spacing.two, paddingHorizontal: Spacing.three },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: Radius.pill, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2, opacity: 0.92 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  controls: { position: 'absolute', left: Spacing.three, right: Spacing.three, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 60, borderRadius: Radius.pill, borderWidth: 1, paddingHorizontal: Spacing.four },
-  pillLabel: { fontSize: 18, lineHeight: 24, fontWeight: '600' },
-  fab: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(0, 0, 0, 0.4)' },
+  controls: { position: 'absolute', left: Spacing.three, right: Spacing.three, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  fab: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(0, 0, 0, 0.4)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0 },
 });

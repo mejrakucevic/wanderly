@@ -9,23 +9,19 @@ import { TabScreen } from '@/components/navigation/tab-screen';
 import { TopBarButton } from '@/components/navigation/top-bar';
 import { ActionButton } from '@/components/ui/action-button';
 import { AppIcon } from '@/components/ui/app-icon';
-import { ChipGroup } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Stagger } from '@/components/ui/stagger';
 import { DataStatus } from '@/components/ui/data-status';
-import { SectionHeader } from '@/components/ui/section-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Spacing } from '@/constants/theme';
 import { useTravelData } from '@/data/travel-store';
 import { useTheme } from '@/hooks/use-theme';
 import { tripPhase } from '@/utils/format';
 
-type Filter = 'upcoming' | 'past' | 'all';
-const FILTERS = [
-  { value: 'upcoming', label: 'Upcoming' },
-  { value: 'past', label: 'Past' },
-  { value: 'all', label: 'All trips' },
-] as const;
+/** The search line shows only once there are this many trips to look through. */
+const SEARCH_FROM = 7;
+/** Past trips shown before "Show all". */
+const PAST_PREVIEW = 4;
 type TripsView = 'trips' | 'diary';
 const VIEWS = [
   { value: 'trips', label: 'Trips' },
@@ -36,7 +32,7 @@ const VIEWS = [
 export default function TripsScreen() {
   const theme = useTheme();
   const { trips, status, error, isLoading, reload } = useTravelData();
-  const [filter, setFilter] = useState<Filter>('upcoming');
+  const [allPast, setAllPast] = useState(false);
   const [query, setQuery] = useState('');
   const requested = useLocalSearchParams<{ view?: string }>().view === 'diary' ? 'diary' : 'trips';
   const [view, setView] = useState<TripsView>(requested);
@@ -51,11 +47,12 @@ export default function TripsScreen() {
   const ongoing = matching.filter((trip) => tripPhase(trip) === 'ongoing');
   const upcoming = matching.filter((trip) => tripPhase(trip) === 'upcoming').sort((a, b) => a.start_date.localeCompare(b.start_date));
   const past = matching.filter((trip) => tripPhase(trip) === 'past').sort((a, b) => b.start_date.localeCompare(a.start_date));
+  const showPast = allPast || search ? past : past.slice(0, PAST_PREVIEW);
   const sections = [
-    { key: 'ongoing', title: 'Happening now', trips: ongoing, show: filter !== 'past' },
-    { key: 'upcoming', title: 'Coming up', trips: upcoming, show: filter !== 'past' },
-    { key: 'past', title: 'Past adventures', trips: past, show: filter !== 'upcoming' },
-  ].filter((section) => section.show && section.trips.length > 0);
+    { key: 'ongoing', title: 'Now', trips: ongoing },
+    { key: 'upcoming', title: 'Coming up', trips: upcoming },
+    { key: 'past', title: 'Been there', trips: showPast },
+  ].filter((section) => section.trips.length > 0);
 
   const newTrip = () => router.push('/trip-form');
 
@@ -71,29 +68,31 @@ export default function TripsScreen() {
       <SegmentedControl segments={VIEWS} value={view} onChange={setView} />
       {view === 'diary' ? <DiaryList /> : (
       <>
-      <View style={[styles.search, { borderBottomColor: theme.border }]}>
-        <AppIcon name="search" color={theme.textSecondary} size={18} />
-        <TextInput
-          accessibilityLabel="Search trips"
-          placeholder="Search trips or destinations"
-          placeholderTextColor={theme.textSecondary}
-          value={query}
-          onChangeText={setQuery}
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-          style={[styles.searchInput, { color: theme.text }]}
-        />
-      </View>
-      <ChipGroup quiet label="Filter trips" options={FILTERS} value={filter} onChange={setFilter} />
-      <Pressable accessibilityRole="button" onPress={() => router.push('/join-trip')} style={({ pressed }) => [styles.join, pressed && { opacity: 0.7 }]}>
-        <AppIcon name="link" color={theme.primary} size={16} />
-        <ThemedText type="small" themeColor="primary">Got an invite link? Join a trip</ThemedText>
-      </Pressable>
+      {trips.length >= SEARCH_FROM || search ? (
+        <View style={[styles.search, { borderBottomColor: theme.border }]}>
+          <AppIcon name="search" color={theme.textSecondary} size={18} />
+          <TextInput
+            accessibilityLabel="Search trips"
+            placeholder="Search trips or destinations"
+            placeholderTextColor={theme.textSecondary}
+            value={query}
+            onChangeText={setQuery}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            style={[styles.searchInput, { color: theme.text }]}
+          />
+        </View>
+      ) : null}
 
       {sections.map((section) => (
         <View key={section.key} style={styles.section}>
-          <SectionHeader title={section.title} detail={`${section.trips.length} trip${section.trips.length === 1 ? '' : 's'}`} />
+          <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.heading}>{section.title.toUpperCase()}</ThemedText>
           {section.trips.map((trip, index) => <Stagger key={trip.id} index={index}><TripCard trip={trip} featured={section.key === 'ongoing'} compact={section.key === 'past'} /></Stagger>)}
+          {section.key === 'past' && past.length > showPast.length ? (
+            <Pressable accessibilityRole="button" onPress={() => setAllPast(true)} style={({ pressed }) => [styles.more, pressed && { opacity: 0.6 }]}>
+              <ThemedText type="smallBold" themeColor="primary">Show all {past.length} past trips</ThemedText>
+            </Pressable>
+          ) : null}
         </View>
       ))}
 
@@ -104,13 +103,18 @@ export default function TripsScreen() {
           <>
             <EmptyState
               icon="trips"
-              title={filter === 'past' ? 'No past trips yet' : 'A new adventure starts here'}
+              title="A new adventure starts here"
               description="Keep your destinations, dates, budget and plans together, from the first idea to the journey home."
             />
             <ActionButton label="Plan a trip" onPress={newTrip} />
           </>
         )
       ) : null}
+
+      <Pressable accessibilityRole="button" onPress={() => router.push('/join-trip')} style={({ pressed }) => [styles.join, pressed && { opacity: 0.6 }]}>
+        <AppIcon name="link" color={theme.textSecondary} size={16} />
+        <ThemedText type="small" themeColor="textSecondary">Got an invite link? <ThemedText type="small" themeColor="primary">Join a trip</ThemedText></ThemedText>
+      </Pressable>
       </>
       )}
     </TabScreen>
@@ -121,5 +125,7 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 44 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: Spacing.two },
   section: { gap: Spacing.one },
-  join: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, alignSelf: 'flex-start', minHeight: 32, marginTop: -Spacing.two },
+  heading: { letterSpacing: 1.2, fontSize: 12 },
+  more: { minHeight: 40, justifyContent: 'center' },
+  join: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.one, minHeight: 44 },
 });

@@ -31,18 +31,18 @@ export function IdentityPage({ countries, continents, cities }: { countries: num
       </View>
       <View style={styles.row}>
         <View style={[styles.photo, { borderColor: theme.gold }]}>
-          <UserAvatar size={92} ring={false} />
+          <UserAvatar size={64} ring={false} />
         </View>
         <View style={styles.fields}>
           <Field label="Name" value={name} />
           <Field label="Email" value={email} />
           {since ? <Field label="Traveller since" value={formatDate(since, { month: 'short', year: 'numeric' })} /> : null}
-          <View style={styles.pair}>
-            <Field label="Countries" value={String(countries)} accent={theme.visited} />
-            <Field label="Cities" value={String(cities)} accent={theme.text} />
-            <Field label="Continents" value={String(continents)} accent={theme.primary} />
-          </View>
         </View>
+      </View>
+      <View style={[styles.totals, { borderTopColor: theme.border }]}>
+        <Field label="Countries" value={String(countries)} accent={theme.visited} />
+        <Field label="Cities" value={String(cities)} accent={theme.text} />
+        <Field label="Continents" value={String(continents)} accent={theme.primary} />
       </View>
       <View style={[styles.mrzBox, { backgroundColor: theme.background }]}>
         {mrz.map((line) => (
@@ -55,8 +55,8 @@ export function IdentityPage({ countries, continents, cities }: { countries: num
 
 function Field({ label, value, accent }: { label: string; value: string; accent?: string }) {
   return (
-    <View>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.label}>{label.toUpperCase()}</ThemedText>
+    <View style={accent ? styles.total : undefined}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.label} numberOfLines={1}>{label.toUpperCase()}</ThemedText>
       <ThemedText numberOfLines={1} style={[styles.value, accent ? { color: accent, fontSize: 22, lineHeight: 28 } : null]}>{value}</ThemedText>
     </View>
   );
@@ -67,9 +67,10 @@ const styles = StyleSheet.create({
   band: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 2 },
   kicker: { fontSize: 11, lineHeight: 14, fontWeight: '800', letterSpacing: 2 },
   row: { flexDirection: 'row', gap: Spacing.three, paddingHorizontal: Spacing.four },
-  photo: { borderWidth: 2, borderRadius: 50, padding: 2, alignSelf: 'flex-start' },
+  photo: { borderWidth: 2, borderRadius: 36, padding: 2, alignSelf: 'flex-start' },
   fields: { flex: 1, gap: Spacing.two },
-  pair: { flexDirection: 'row', gap: Spacing.four },
+  totals: { flexDirection: 'row', marginHorizontal: Spacing.four, paddingTop: Spacing.three, borderTopWidth: StyleSheet.hairlineWidth },
+  total: { flex: 1 },
   label: { fontSize: 10, lineHeight: 14, letterSpacing: 1.5 },
   value: { fontSize: 16, lineHeight: 22, fontWeight: '700' },
   mrzBox: { marginHorizontal: Spacing.three, borderRadius: Radius.small, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },

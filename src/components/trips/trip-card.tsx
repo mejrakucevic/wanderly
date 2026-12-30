@@ -18,6 +18,9 @@ export function TripCard({ trip, featured = false, compact = false }: { trip: Tr
   const phase = tripPhase(trip);
   const countdown = tripCountdown(trip);
   const dates = formatDateRange(trip.start_date, trip.end_date);
+  // The city is left out when the title already names it ("Rome" in Rome).
+  const place = trip.destination.split(',')[0].trim();
+  const showPlace = Boolean(place) && !trip.title.toLowerCase().includes(place.toLowerCase());
   return (
     <Pressable
       accessibilityRole="button"
@@ -26,7 +29,7 @@ export function TripCard({ trip, featured = false, compact = false }: { trip: Tr
       style={({ pressed }) => [styles.item, pressed && { opacity: 0.6 }]}>
       {featured ? <TripCover id={trip.id} destination={trip.destination} coverPath={trip.cover_image_path} height={180} label="Happening now" /> : null}
       <View style={styles.row}>
-        {featured ? null : <TripThumb id={trip.id} destination={trip.destination} coverPath={trip.cover_image_path} size={compact ? 48 : 64} />}
+        {featured ? null : <TripThumb id={trip.id} destination={trip.destination} coverPath={trip.cover_image_path} size={compact ? 44 : 52} />}
         <View style={styles.text}>
           <View style={styles.titleRow}>
             <ThemedText style={[styles.title, styles.flexShrink]} numberOfLines={1}>{trip.title}</ThemedText>
@@ -36,8 +39,9 @@ export function TripCard({ trip, featured = false, compact = false }: { trip: Tr
               </View>
             ) : null}
           </View>
-          {featured ? null : <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>{trip.destination}</ThemedText>}
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>{dates}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {featured || !showPlace ? dates : compact ? place : `${place} · ${dates}`}
+          </ThemedText>
         </View>
         <ThemedText type="smallBold" themeColor={phase === 'past' ? 'textSecondary' : 'primary'}>{countdown}</ThemedText>
       </View>
