@@ -15,7 +15,7 @@ import { Stagger } from '@/components/ui/stagger';
 import { DataStatus } from '@/components/ui/data-status';
 import { SectionHeader } from '@/components/ui/section-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTravelData } from '@/data/travel-store';
 import { useTheme } from '@/hooks/use-theme';
 import { tripPhase } from '@/utils/format';
@@ -71,7 +71,7 @@ export default function TripsScreen() {
       <SegmentedControl segments={VIEWS} value={view} onChange={setView} />
       {view === 'diary' ? <DiaryList /> : (
       <>
-      <View style={[styles.search, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+      <View style={[styles.search, { borderBottomColor: theme.border }]}>
         <AppIcon name="search" color={theme.textSecondary} size={18} />
         <TextInput
           accessibilityLabel="Search trips"
@@ -84,7 +84,7 @@ export default function TripsScreen() {
           style={[styles.searchInput, { color: theme.text }]}
         />
       </View>
-      <ChipGroup label="Filter trips" options={FILTERS} value={filter} onChange={setFilter} />
+      <ChipGroup quiet label="Filter trips" options={FILTERS} value={filter} onChange={setFilter} />
       <Pressable accessibilityRole="button" onPress={() => router.push('/join-trip')} style={({ pressed }) => [styles.join, pressed && { opacity: 0.7 }]}>
         <AppIcon name="link" color={theme.primary} size={16} />
         <ThemedText type="small" themeColor="primary">Got an invite link? Join a trip</ThemedText>
@@ -93,7 +93,7 @@ export default function TripsScreen() {
       {sections.map((section) => (
         <View key={section.key} style={styles.section}>
           <SectionHeader title={section.title} detail={`${section.trips.length} trip${section.trips.length === 1 ? '' : 's'}`} />
-          {section.trips.map((trip, index) => <Stagger key={trip.id} index={index}><TripCard trip={trip} compact={section.key === 'past'} /></Stagger>)}
+          {section.trips.map((trip, index) => <Stagger key={trip.id} index={index}><TripCard trip={trip} featured={section.key === 'ongoing'} compact={section.key === 'past'} /></Stagger>)}
         </View>
       ))}
 
@@ -118,8 +118,8 @@ export default function TripsScreen() {
 }
 
 const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.three, minHeight: 48 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 44 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: Spacing.two },
-  section: { gap: Spacing.three },
+  section: { gap: Spacing.one },
   join: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, alignSelf: 'flex-start', minHeight: 32, marginTop: -Spacing.two },
 });

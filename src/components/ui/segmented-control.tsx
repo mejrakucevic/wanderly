@@ -3,12 +3,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, withSpring } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 const SPRING = { damping: 20, stiffness: 260, mass: 0.7 };
 
-/** Equal-width segments with a highlight that slides to the chosen one. */
+/** Equal-width text tabs over a thin line, with an underline that slides to the chosen one. */
 export function SegmentedControl<T extends string>({ segments, value, onChange }: {
   segments: readonly { value: T; label: string }[];
   value: T;
@@ -24,9 +24,9 @@ export function SegmentedControl<T extends string>({ segments, value, onChange }
     transform: [{ translateX: reduceMotion ? index * segmentWidth : withSpring(index * segmentWidth, SPRING) }],
   }));
   return (
-    <View accessibilityRole="tablist" style={[styles.track, { backgroundColor: theme.accent }]}>
+    <View accessibilityRole="tablist" style={[styles.track, { borderBottomColor: theme.border }]}>
       <View style={styles.inner} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-        {width > 0 ? <Animated.View pointerEvents="none" style={[styles.indicator, { backgroundColor: theme.backgroundElement }, indicator]} /> : null}
+        {width > 0 ? <Animated.View pointerEvents="none" style={[styles.indicator, { backgroundColor: theme.primary }, indicator]} /> : null}
         {segments.map((segment) => {
           const selected = segment.value === value;
           return (
@@ -35,8 +35,8 @@ export function SegmentedControl<T extends string>({ segments, value, onChange }
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               onPress={() => onChange(segment.value)}
-              style={[styles.segment, selected && width === 0 && { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText type="smallBold" themeColor={selected ? 'primary' : 'textSecondary'} numberOfLines={1}>{segment.label}</ThemedText>
+              style={[styles.segment, selected && width === 0 && { borderBottomColor: theme.primary, borderBottomWidth: 2 }]}>
+              <ThemedText type={selected ? 'smallBold' : 'small'} themeColor={selected ? 'text' : 'textSecondary'} style={styles.label} numberOfLines={1}>{segment.label}</ThemedText>
             </Pressable>
           );
         })}
@@ -46,8 +46,9 @@ export function SegmentedControl<T extends string>({ segments, value, onChange }
 }
 
 const styles = StyleSheet.create({
-  track: { borderRadius: Radius.pill, padding: Spacing.one },
+  track: { borderBottomWidth: StyleSheet.hairlineWidth },
   inner: { flexDirection: 'row' },
-  indicator: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: Radius.pill, boxShadow: '0 1px 3px rgba(45, 25, 61, 0.15)' },
-  segment: { flex: 1, minHeight: 40, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.one },
+  indicator: { position: 'absolute', bottom: -StyleSheet.hairlineWidth, left: 0, height: 2, borderRadius: 1 },
+  segment: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.one },
+  label: { fontSize: 15 },
 });

@@ -106,9 +106,9 @@ function Discover() {
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
                   onPress={() => setThemeId(on ? null : t.id)}
-                  style={({ pressed }) => [styles.theme, { backgroundColor: on ? theme.backgroundSelected : theme.backgroundElement, borderColor: on ? theme.primary : theme.border }, pressed && { opacity: 0.8 }]}>
+                  style={({ pressed }) => [styles.theme, { borderBottomColor: on ? theme.primary : 'transparent' }, pressed && { opacity: 0.6 }]}>
                   <ThemedText style={styles.themeEmoji}>{t.emoji}</ThemedText>
-                  <ThemedText type="smallBold">{t.label}</ThemedText>
+                  <ThemedText type={on ? 'smallBold' : 'small'} themeColor={on ? 'text' : 'textSecondary'}>{t.label}</ThemedText>
                 </Pressable>
               );
             })}
@@ -143,7 +143,7 @@ function Discover() {
                 key={code}
                 accessibilityRole="button"
                 onPress={() => router.push({ pathname: '/explore/country/[code]', params: { code } })}
-                style={({ pressed }) => [styles.country, { backgroundColor: theme.backgroundElement, borderColor: theme.border }, pressed && { opacity: 0.8 }]}>
+                style={({ pressed }) => [styles.country, pressed && { opacity: 0.6 }]}>
                 <ThemedText style={styles.countryFlag}>{countryFlag(code)}</ThemedText>
                 <ThemedText type="smallBold" numberOfLines={1}>{countryName(code)}</ThemedText>
               </Pressable>
@@ -155,14 +155,14 @@ function Discover() {
       {holidays.data && holidays.data.length > 0 ? (
         <View style={styles.section}>
           <SectionTitle title="Coming up in your wishlist" />
-          <Card>
-            {holidays.data.slice(0, 8).map((h) => (
+          <View>
+            {holidays.data.slice(0, 8).map((h, index) => (
               <Pressable
                 key={`${h.country_code}-${h.date}-${h.name}`}
                 accessibilityRole="button"
                 onPress={() => router.push({ pathname: '/explore/country/[code]', params: { code: h.country_code } })}
-                style={styles.holiday}>
-                <View style={[styles.date, { backgroundColor: theme.accent }]}>
+                style={({ pressed }) => [styles.holiday, index > 0 && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }, pressed && { opacity: 0.6 }]}>
+                <View style={styles.date}>
                   <ThemedText style={styles.dateDay} themeColor="primary">{formatDate(h.date, { day: 'numeric' })}</ThemedText>
                   <ThemedText style={styles.dateMonth} themeColor="primary">{formatDate(h.date, { month: 'short' }).toUpperCase()}</ThemedText>
                 </View>
@@ -173,7 +173,7 @@ function Discover() {
                 <AppIcon name="chevron" color={theme.textSecondary} size={16} />
               </Pressable>
             ))}
-          </Card>
+          </View>
         </View>
       ) : null}
 
@@ -198,18 +198,18 @@ const styles = StyleSheet.create({
   heroText: { padding: Spacing.four, gap: Spacing.one },
   heroName: { color: '#FFFFFF', fontSize: 30, lineHeight: 36, fontWeight: '800' },
   heroMeta: { color: '#FFFFFF', fontSize: 16 },
-  themes: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  theme: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: Radius.pill, borderWidth: 1, paddingHorizontal: Spacing.three, minHeight: 48 },
+  themes: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.four, rowGap: Spacing.one },
+  theme: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, borderBottomWidth: 2, minHeight: 44 },
   themeEmoji: { fontSize: 20, lineHeight: 26 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -Spacing.one },
   gridCell: { width: '50%', padding: Spacing.one, gap: Spacing.one },
   tile: { height: 150, borderRadius: Radius.small + 6, overflow: 'hidden', justifyContent: 'flex-end', padding: Spacing.three },
   tileName: { color: '#FFFFFF', fontSize: 18, lineHeight: 22, fontWeight: '800' },
-  country: { width: 120, borderRadius: Radius.card, borderWidth: 1, padding: Spacing.three, alignItems: 'center', gap: Spacing.one },
-  countryFlag: { fontSize: 36, lineHeight: 44 },
-  holiday: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56 },
-  date: { width: 48, borderRadius: Radius.small, alignItems: 'center', paddingVertical: Spacing.one },
-  dateDay: { fontSize: 18, lineHeight: 22, fontWeight: '800' },
+  country: { width: 88, alignItems: 'center', gap: Spacing.one },
+  countryFlag: { fontSize: 40, lineHeight: 48 },
+  holiday: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 60 },
+  date: { width: 44, alignItems: 'center' },
+  dateDay: { fontSize: 22, lineHeight: 26, fontWeight: '800' },
   dateMonth: { fontSize: 11, lineHeight: 14, fontWeight: '700' },
   flex: { flex: 1 },
   credit: { textAlign: 'center' },

@@ -67,7 +67,24 @@ export function TripCover({ id, destination, height = 120, label, coverPath, chi
   );
 }
 
+/** A small square of the trip's cover, for list rows. */
+export function TripThumb({ id, destination, coverPath, size = 64 }: { id: string; destination: string; coverPath?: string | null; size?: number }) {
+  const cover = coverFor(id);
+  const own = useTripPhotoUrl(coverPath);
+  const fallback = useDefaultCover(destination, !coverPath);
+  const url = own ?? fallback?.image ?? null;
+  return (
+    <View accessible={false} style={[styles.thumb, { width: size, height: size, backgroundColor: cover.background }]}>
+      {url
+        ? <Image source={imageSource(url)} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
+        : <View style={[styles.circle, styles.thumbCircle, { backgroundColor: cover.shape }]} />}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  thumb: { borderRadius: Radius.small, overflow: 'hidden' },
+  thumbCircle: { width: 48, height: 48, right: -14, top: -14 },
   cover: { borderRadius: Radius.small + 4, overflow: 'hidden', justifyContent: 'flex-end', padding: Spacing.three },
   circle: { position: 'absolute', borderRadius: Radius.pill, opacity: 0.6 },
   shade: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(20, 11, 31, 0.3)' },

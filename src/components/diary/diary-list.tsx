@@ -36,7 +36,7 @@ export function DiaryList() {
   const write = () => router.push('/entry-form');
   return (
     <>
-      {entries.length > 0 ? <ChipGroup label="Filter by trip" options={filterOptions} value={tripFilter} onChange={setTripFilter} /> : null}
+      {entries.length > 0 ? <ChipGroup quiet label="Filter by trip" options={filterOptions} value={tripFilter} onChange={setTripFilter} /> : null}
 
       {[...months].map(([month, items]) => (
         <View key={month} style={styles.section}>
