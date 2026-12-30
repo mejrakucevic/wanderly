@@ -127,7 +127,7 @@ function EntryForm() {
           showAlert('Entry saved, photos not added', `${errorMessage(cause)} Open the entry and tap edit to try the photos again.`);
         }
         // A post written from the feed goes back to the feed, which shows it at the top.
-        if (post === '1') { goBack({ pathname: '/friends' }); return; }
+        if (post === '1') { goBack({ pathname: '/explore' }); return; }
         goBack({ pathname: '/trips', params: { view: 'diary' } });
         router.push({ pathname: '/entry/[id]', params: { id: entry.id } });
       }

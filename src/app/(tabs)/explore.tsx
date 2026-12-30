@@ -4,11 +4,14 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 
+import { TopBarButton } from '@/components/navigation/top-bar';
 import { TabScreen } from '@/components/navigation/tab-screen';
+import { FeedView } from '@/components/social/feed-view';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { AppIcon } from '@/components/ui/app-icon';
 import { Card } from '@/components/ui/card';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { countryFlag, countryName } from '@/constants/countries';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTravelData } from '@/data/travel-store';
@@ -18,11 +21,37 @@ import { getFeatured, getHolidays, type Destination } from '@/services/explore';
 import { formatDate } from '@/utils/format';
 import { imageSource } from '@/lib/image-source';
 
+type ExploreView = 'discover' | 'feed';
+const VIEWS = [
+  { value: 'discover', label: 'Discover' },
+  { value: 'feed', label: 'Feed' },
+] as const;
+
 /**
- * Discover places: featured destinations by theme (photos and text from Wikipedia), your wishlist
- * countries and the public holidays coming up there. Search opens any country.
+ * Two views: Discover (featured destinations by theme, your wishlist countries and their coming
+ * holidays) and Feed (what people post from their trips). Search opens any country.
  */
 export default function ExploreScreen() {
+  const { trips, reload } = useTravelData();
+  const [view, setView] = useState<ExploreView>('discover');
+  const [reloads, setReloads] = useState(0);
+  const feed = view === 'feed';
+
+  return (
+    <TabScreen
+      search="explore"
+      action={feed && trips.length > 0
+        ? <TopBarButton icon="edit" label="Write a post" onPress={() => router.push({ pathname: '/entry-form', params: { post: '1' } })} />
+        : undefined}
+      onRefresh={feed ? () => { setReloads((n) => n + 1); void reload(); } : undefined}>
+      <SegmentedControl segments={VIEWS} value={view} onChange={setView} />
+      {feed ? <FeedView reloadKey={reloads} /> : <Discover />}
+    </TabScreen>
+  );
+}
+
+/** Featured destinations, travel themes, wishlist countries and their holidays. */
+function Discover() {
   const theme = useTheme();
   const { countries } = useTravelData();
   const featured = useRequest('featured', getFeatured);
@@ -35,7 +64,7 @@ export default function ExploreScreen() {
   const openPlace = (d: Destination) => router.push({ pathname: '/explore/place/[title]', params: { title: d.title, country: d.country_code } });
 
   return (
-    <TabScreen search="explore">
+    <>
       {featured.error ? (
         <Card>
           <ThemedText themeColor="danger">{featured.error}</ThemedText>
@@ -151,7 +180,7 @@ export default function ExploreScreen() {
       <ThemedText type="small" themeColor="textSecondary" style={styles.credit}>
         Text and photos: Wikipedia and Wikimedia Commons · Facts: Wikidata · Holidays: Nager.Date · Weather: Open-Meteo
       </ThemedText>
-    </TabScreen>
+    </>
   );
 }
 

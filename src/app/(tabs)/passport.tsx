@@ -71,13 +71,13 @@ export default function PassportScreen() {
       {appear(
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Friends: feed, people and travel buddies"
+          accessibilityLabel="Friends: people and travel buddies"
           onPress={() => router.push('/friends')}
           style={({ pressed }) => [styles.link, { borderColor: theme.border }, pressed && { opacity: 0.7 }]}>
           <AppIcon name="people" color={theme.primary} size={24} />
           <View style={styles.flex}>
             <ThemedText style={styles.linkTitle}>Friends</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">Feed, people and travel buddies</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">People and travel buddies</ThemedText>
           </View>
           <AppIcon name="chevron" color={theme.textSecondary} size={18} />
         </Pressable>,

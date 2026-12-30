@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { FeedView } from '@/components/social/feed-view';
 import { PeopleView } from '@/components/social/people-view';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -10,7 +9,6 @@ import { AppIcon } from '@/components/ui/app-icon';
 import { Card } from '@/components/ui/card';
 import { DataStatus } from '@/components/ui/data-status';
 import { EmptyState } from '@/components/ui/empty-state';
-import { IconButton } from '@/components/ui/icon-button';
 import { Screen } from '@/components/ui/screen';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Stagger } from '@/components/ui/stagger';
@@ -21,22 +19,21 @@ import { useTravelFriends, type TravelFriend } from '@/hooks/use-travel-friends'
 import { useAuth } from '@/providers/auth-provider';
 
 const ROLE: Record<string, string> = { owner: 'Owner', editor: 'Can edit', viewer: 'Can view' };
-type FriendsView = 'feed' | 'people' | 'buddies';
+type FriendsView = 'people' | 'buddies';
 const VIEWS = [
-  { value: 'feed', label: 'Feed' },
   { value: 'people', label: 'People' },
   { value: 'buddies', label: 'Travel buddies' },
 ] as const;
 
 /**
- * The Wanderly feed, finding people, and the people you travel with (everyone in your shared trips).
- * Opened from your profile.
+ * Finding people, and the people you travel with (everyone in your shared trips).
+ * Opened from your profile. The feed lives on the Explore tab.
  */
 export default function FriendsScreen() {
   const myId = useAuth().session?.user.id;
   const travel = useTravelData();
   const [reloads, setReloads] = useState(0);
-  const [view, setView] = useState<FriendsView>('feed');
+  const [view, setView] = useState<FriendsView>('people');
   const { friends, error, isLoading } = useTravelFriends(travel.trips, myId, reloads);
   const reload = () => {
     setReloads((n) => n + 1);
@@ -47,13 +44,9 @@ export default function FriendsScreen() {
     <Screen
       showBack
       title="Friends"
-      action={view === 'feed' && travel.trips.length > 0
-        ? <IconButton icon="edit" label="Write a post" onPress={() => router.push({ pathname: '/entry-form', params: { post: '1' } })} />
-        : undefined}
       onRefresh={reload}
       refreshing={isLoading && friends.length > 0}>
       <SegmentedControl segments={VIEWS} value={view} onChange={setView} />
-      {view === 'feed' ? <FeedView reloadKey={reloads} /> : null}
       {view === 'people' ? <PeopleView /> : null}
       {view === 'buddies' ? (
       <>
